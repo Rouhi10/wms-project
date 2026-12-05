@@ -33,3 +33,10 @@ Read `docs/SPEC.md`, `docs/ARCH.md`, `docs/UI_SPEC.md`, and `docs/TASKS.md` befo
 
 ## Explicit Out-of-Scope (Do NOT Implement)
 - Online payment gateways (Shaparak/Zarinpal), double-entry accounting/general ledger, barcode scanner hardware integration, public user registration/signup, SMS/email notifications, or multi-shelf stock splitting for a single product.
+
+## Git & Branching Rules (STRICT)
+- **NEVER** commit, merge, or write new feature code directly on `main` or `develop`.
+- Before starting any phase or task, check `git branch --show-current`.
+- Always branch off `develop` using the naming convention `feature/phase<N>-<short-name>` (e.g., `feature/phase2-parties`, `feature/phase3-invoicing`).
+- Use Conventional Commits (`feat(scope): ...`, `fix(scope): ...`, `test(scope): ...`, `docs: ...`).
+- Never push directly to `main`; leave PR/merge to `develop` for human review.
