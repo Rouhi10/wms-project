@@ -11,11 +11,11 @@ Update checkboxes (`[x]`) as each item is implemented and verified with tests.
 - [x] Add `seed_admin` management command (default operator `admin` / `admin1234`) and enforce `IsAuthenticated` globally in DRF settings.
 
 ## Phase 1: Week 10 MVP — Base Structure & Products Catalog
-- [ ] Backend: Models & migrations for `Warehouse`, `Shelf`, `Category`, `Product`, `StockMovement`, `PriceHistory`.
-- [ ] Backend: `StockGuardService.register_initial_stock()` & Catalog `services.py` (auto selling price, soft delete, tax inheritance).
-- [ ] Backend: Serializers, ViewSets, and `/api/v1/` routes for warehouses, shelves, categories, and products (with live search & filters).
-- [ ] Backend Tests: `pytest` tests for tax inheritance, auto-pricing, initial stock cardex, soft delete, and negative-value rejection.
-- [ ] Frontend: Page 3 (Warehouses/Shelves Master-Detail + Categories tree) and Page 4 (Products Catalog + Add/Edit Modal) wired to real API.
+- [x] Backend: Models & migrations for `Warehouse`, `Shelf`, `Category`, `Product`, `StockMovement`, `PriceHistory`.
+- [x] Backend: `StockGuardService.register_initial_stock()` & Catalog `services.py` (auto selling price, soft delete, tax inheritance).
+- [x] Backend: Serializers, ViewSets, and `/api/v1/` routes for warehouses, shelves, categories, and products (with live search & filters).
+- [x] Backend Tests: `pytest` tests for tax inheritance, auto-pricing, initial stock cardex, soft delete, and negative-value rejection.
+- [x] Frontend: Page 3 (Warehouses/Shelves Master-Detail + Categories tree) and Page 4 (Products Catalog + Add/Edit Modal) wired to real API.
 
 ## Phase 2: Parties Management
 - [ ] Backend: `Party` model, migrations, validation (`contact_person` required for `CORPORATE`), soft delete, and `/api/v1/parties/` API.

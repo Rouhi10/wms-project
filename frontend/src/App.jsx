@@ -3,6 +3,8 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import AppShell from './components/AppShell';
 import LoginPage from './pages/LoginPage';
 import PlaceholderDashboard from './pages/PlaceholderDashboard';
+import WarehouseSettingsPage from './pages/WarehouseSettingsPage';
+import ProductsPage from './pages/ProductsPage';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -31,6 +33,8 @@ export default function App() {
             }
           >
             <Route index element={<PlaceholderDashboard />} />
+            <Route path="settings/warehouse" element={<WarehouseSettingsPage />} />
+            <Route path="products" element={<ProductsPage />} />
             <Route path="*" element={<PlaceholderDashboard />} />
           </Route>
         </Routes>
