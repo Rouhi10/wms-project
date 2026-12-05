@@ -3,12 +3,12 @@
 Update checkboxes (`[x]`) as each item is implemented and verified with tests.
 
 ## Phase 0: Monorepo Scaffold & Connectivity
-- [ ] Initialize `/backend` (Django 5, DRF, SimpleJWT, `django-cors-headers`, `psycopg2-binary`, `pytest-django`, `.env` + `.gitignore`).
-- [ ] Configure PostgreSQL connection and create `apps/catalog`, `apps/parties`, `apps/invoicing`, `apps/audit`.
-- [ ] Implement JWT auth endpoints (`/api/v1/auth/login/`, `/api/v1/auth/refresh/`) and a `/api/v1/health/` check.
-- [ ] Initialize `/frontend` (React + Vite + Tailwind CSS + Axios + React Router + Vazirmatn RTL setup).
-- [ ] Build shared RTL App Shell (Sidebar + Topbar) and Login page connected to JWT backend.
-- [ ] Add `seed_admin` management command (default operator `admin` / `admin1234`) and enforce `IsAuthenticated` globally in DRF settings.
+- [x] Initialize `/backend` (Django 5, DRF, SimpleJWT, `django-cors-headers`, `psycopg2-binary`, `pytest-django`, `.env` + `.gitignore`).
+- [x] Configure PostgreSQL connection and create `apps/catalog`, `apps/parties`, `apps/invoicing`, `apps/audit`.
+- [x] Implement JWT auth endpoints (`/api/v1/auth/login/`, `/api/v1/auth/refresh/`) and a `/api/v1/health/` check.
+- [x] Initialize `/frontend` (React + Vite + Tailwind CSS + Axios + React Router + Vazirmatn RTL setup).
+- [x] Build shared RTL App Shell (Sidebar + Topbar) and Login page connected to JWT backend.
+- [x] Add `seed_admin` management command (default operator `admin` / `admin1234`) and enforce `IsAuthenticated` globally in DRF settings.
 
 ## Phase 1: Week 10 MVP — Base Structure & Products Catalog
 - [ ] Backend: Models & migrations for `Warehouse`, `Shelf`, `Category`, `Product`, `StockMovement`, `PriceHistory`.
