@@ -6,6 +6,7 @@ from django.db import transaction
 from .models import Warehouse, Shelf, Category, Product, StockMovement, PriceHistory
 
 PERSIAN_CHAR_RE = re.compile(r'[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]')
+ASCII_CODE_RE = re.compile(r'^[A-Za-z0-9._-]+$')
 
 
 class StockGuardService:
@@ -29,14 +30,31 @@ class StockGuardService:
 
 class CatalogService:
     @staticmethod
+    def _validate_non_empty_name(value: str | None, field: str, label: str):
+        if value is not None and len(value.strip()) < 2:
+            raise ValidationError({field: f'{label} باید حداقل ۲ کاراکتر باشد.'})
+
+    @staticmethod
+    def _validate_code(value: str | None, field: str, label: str):
+        if value is not None:
+            cleaned = value.strip()
+            if not cleaned or PERSIAN_CHAR_RE.search(cleaned) or not ASCII_CODE_RE.match(cleaned):
+                raise ValidationError({field: f'{label} باید فقط شامل حروف انگلیسی، اعداد و علامت‌های (- _ .) بدون فاصله باشد.'})
+
+    @staticmethod
     def create_warehouse(name: str, address: str = '') -> Warehouse:
-        return Warehouse.objects.create(name=name, address=address)
+        CatalogService._validate_non_empty_name(name, 'name', 'نام انبار')
+        return Warehouse.objects.create(name=name.strip(), address=(address or '').strip())
 
     @staticmethod
     def update_warehouse(warehouse: Warehouse, data: dict) -> Warehouse:
-        for field in ('name', 'address', 'is_active'):
-            if field in data:
-                setattr(warehouse, field, data[field])
+        if 'name' in data:
+            CatalogService._validate_non_empty_name(data['name'], 'name', 'نام انبار')
+            warehouse.name = data['name'].strip()
+        if 'address' in data:
+            warehouse.address = (data['address'] or '').strip()
+        if 'is_active' in data:
+            warehouse.is_active = data['is_active']
         warehouse.save()
         return warehouse
 
@@ -50,17 +68,19 @@ class CatalogService:
     def create_shelf(warehouse: Warehouse, code: str) -> Shelf:
         if not warehouse.is_active:
             raise ValidationError({'warehouse': 'افزودن قفسه به انبار غیرفعال مجاز نیست.'})
-        return Shelf.objects.create(warehouse=warehouse, code=code)
+        CatalogService._validate_code(code, 'code', 'کد قفسه')
+        return Shelf.objects.create(warehouse=warehouse, code=code.strip())
 
     @staticmethod
     def update_shelf(shelf: Shelf, data: dict) -> Shelf:
         warehouse = data.get('warehouse', shelf.warehouse)
         if not warehouse.is_active:
             raise ValidationError({'warehouse': 'انتقال قفسه به انبار غیرفعال مجاز نیست.'})
+        if 'code' in data:
+            CatalogService._validate_code(data['code'], 'code', 'کد قفسه')
+            shelf.code = data['code'].strip()
         if 'warehouse' in data:
             shelf.warehouse = data['warehouse']
-        if 'code' in data:
-            shelf.code = data['code']
         shelf.save()
         return shelf
 
@@ -87,25 +107,29 @@ class CatalogService:
 
     @staticmethod
     def create_category(name: str, parent: Category | None = None, tax_rate: Decimal | None = None) -> Category:
+        CatalogService._validate_non_empty_name(name, 'name', 'نام دسته‌بندی')
         CatalogService._validate_category_tax(tax_rate)
-        return Category.objects.create(name=name, parent=parent, tax_rate=tax_rate)
+        return Category.objects.create(name=name.strip(), parent=parent, tax_rate=tax_rate)
 
     @staticmethod
     def update_category(category: Category, data: dict) -> Category:
+        if 'name' in data:
+            CatalogService._validate_non_empty_name(data['name'], 'name', 'نام دسته‌بندی')
         if 'tax_rate' in data:
             CatalogService._validate_category_tax(data['tax_rate'])
         if 'parent' in data:
             CatalogService._validate_category_parent(category, data['parent'])
         for field in ('name', 'parent', 'tax_rate'):
             if field in data:
-                setattr(category, field, data[field])
+                val = data[field].strip() if field == 'name' else data[field]
+                setattr(category, field, val)
         category.save()
         return category
 
     @staticmethod
     def _validate_sku(sku: str | None):
-        if sku is not None and PERSIAN_CHAR_RE.search(sku):
-            raise ValidationError({'sku': 'کد کالا (SKU) نباید شامل حروف فارسی باشد.'})
+        if sku is not None:
+            CatalogService._validate_code(sku, 'sku', 'کد کالا (SKU)')
 
     @staticmethod
     def _validate_product_numbers(data: dict):
@@ -130,6 +154,7 @@ class CatalogService:
 
     @staticmethod
     def create_product(data: dict, initial_stock: int, user) -> Product:
+        CatalogService._validate_non_empty_name(data.get('name'), 'name', 'نام کالا')
         CatalogService._validate_sku(data.get('sku'))
         CatalogService._validate_product_numbers(data)
         if initial_stock < 0:
@@ -137,8 +162,8 @@ class CatalogService:
 
         with transaction.atomic():
             product = Product(
-                sku=data['sku'],
-                name=data['name'],
+                sku=data['sku'].strip(),
+                name=data['name'].strip(),
                 category=data['category'],
                 shelf=data['shelf'],
                 min_stock_alert=data.get('min_stock_alert', 0),
@@ -157,6 +182,8 @@ class CatalogService:
 
     @staticmethod
     def update_product(product: Product, data: dict, user) -> Product:
+        if 'name' in data:
+            CatalogService._validate_non_empty_name(data['name'], 'name', 'نام کالا')
         CatalogService._validate_sku(data.get('sku'))
         CatalogService._validate_product_numbers(data)
 
