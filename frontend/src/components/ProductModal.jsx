@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { catalogApi } from '../services/catalogApi';
 import { extractApiError, formatFaNumber, formatToman } from '../utils/formatters';
-
-const PERSIAN_CHAR_RE = /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+import { validateAsciiCode, validateEntityName } from '../utils/validators';
 
 export default function ProductModal({
   isOpen,
@@ -129,19 +128,22 @@ export default function ProductModal({
 
   const handleSkuChange = (val) => {
     setSku(val);
-    if (PERSIAN_CHAR_RE.test(val)) {
-      setSkuError('کد کالا (SKU) نباید شامل حروف فارسی باشد.');
-    } else {
-      setSkuError('');
-    }
+    setSkuError(val.trim() ? validateAsciiCode(val, 'کد کالا (SKU)') : '');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
-    if (PERSIAN_CHAR_RE.test(sku)) {
-      setSkuError('کد کالا (SKU) نباید شامل حروف فارسی باشد.');
+    const nameErr = validateEntityName(name, 'نام کالا');
+    if (nameErr) {
+      setError(nameErr);
+      return;
+    }
+
+    const codeErr = validateAsciiCode(sku, 'کد کالا (SKU)');
+    if (codeErr) {
+      setSkuError(codeErr);
       return;
     }
 

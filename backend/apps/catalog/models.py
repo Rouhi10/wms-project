@@ -1,6 +1,7 @@
 from decimal import Decimal, ROUND_HALF_UP
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 
 
 class Warehouse(models.Model):
@@ -10,6 +11,12 @@ class Warehouse(models.Model):
 
     class Meta:
         ordering = ['id']
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(name=''),
+                name='chk_warehouse_name_not_empty',
+            )
+        ]
 
     def __str__(self):
         return self.name
@@ -29,7 +36,11 @@ class Shelf(models.Model):
             models.UniqueConstraint(
                 fields=['warehouse', 'code'],
                 name='unique_shelf_per_warehouse',
-            )
+            ),
+            models.CheckConstraint(
+                condition=~Q(code=''),
+                name='chk_shelf_code_not_empty',
+            ),
         ]
 
     def __str__(self):
@@ -55,6 +66,16 @@ class Category(models.Model):
     class Meta:
         ordering = ['id']
         verbose_name_plural = 'Categories'
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(name=''),
+                name='chk_category_name_not_empty',
+            ),
+            models.CheckConstraint(
+                condition=Q(tax_rate__isnull=True) | (Q(tax_rate__gte=0) & Q(tax_rate__lte=100)),
+                name='chk_category_tax_range',
+            ),
+        ]
 
     def __str__(self):
         return self.name
@@ -102,6 +123,24 @@ class Product(models.Model):
         indexes = [
             models.Index(fields=['shelf', 'is_active'], name='idx_product_shelf_active'),
             models.Index(fields=['category', 'is_active'], name='idx_product_cat_active'),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(sku='') & ~Q(name=''),
+                name='chk_product_sku_name_not_empty',
+            ),
+            models.CheckConstraint(
+                condition=Q(current_stock__gte=0) & Q(min_stock_alert__gte=0),
+                name='chk_product_stock_non_neg',
+            ),
+            models.CheckConstraint(
+                condition=Q(last_purchase_price__gte=0) & Q(selling_price__gte=0),
+                name='chk_product_prices_non_neg',
+            ),
+            models.CheckConstraint(
+                condition=Q(profit_margin_pct__gte=0) & Q(profit_margin_pct__lte=100),
+                name='chk_product_margin_range',
+            ),
         ]
 
     def __str__(self):

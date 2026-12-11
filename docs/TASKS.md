@@ -18,9 +18,9 @@ Update checkboxes (`[x]`) as each item is implemented and verified with tests.
 - [x] Frontend: Page 3 (Warehouses/Shelves Master-Detail + Categories tree) and Page 4 (Products Catalog + Add/Edit Modal) wired to real API.
 
 ## Phase 2: Parties Management
-- [ ] Backend: `Party` model, migrations, validation (`contact_person` required for `CORPORATE`), soft delete, and `/api/v1/parties/` API.
-- [ ] Backend Tests: `pytest` tests for corporate validation, party filtering, and balance update helper.
-- [ ] Frontend: Page 5 (Parties tabs + Add/Edit Modal with dynamic corporate fields).
+- [x] Backend: `Party` model, migrations, validation (`contact_person` required for `CORPORATE`), soft delete, and `/api/v1/parties/` API.
+- [x] Backend Tests: `pytest` tests for corporate validation, party filtering, and balance update helper.
+- [x] Frontend: Page 5 (Parties tabs + Add/Edit Modal with dynamic corporate fields).
 
 ## Phase 3: Core Invoicing Engine (Stock Guard, Price Lock & Split Print)
 - [ ] Backend: `Invoice` & `InvoiceItem` models, `AuditLog` model, and `AuditService.log_event()`.

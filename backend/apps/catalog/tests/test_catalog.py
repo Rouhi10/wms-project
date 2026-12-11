@@ -345,3 +345,15 @@ def test_new_validations_and_reactivation(auth_client, base_structure):
     assert auth_client.delete(f'/api/v1/shelves/{shelf_with_prod}/').status_code == 409
     empty_shelf = base_structure['shelf2'].id
     assert auth_client.delete(f'/api/v1/shelves/{empty_shelf}/').status_code == 204
+
+    # Persian shelf code rejected (400)
+    bad_shelf = auth_client.post(
+        '/api/v1/shelves/',
+        {'warehouse': wh_id, 'code': 'قفسه-۱'},
+        format='json',
+    )
+    assert bad_shelf.status_code == 400
+
+    # Short / whitespace-only warehouse name rejected (400)
+    bad_wh = auth_client.post('/api/v1/warehouses/', {'name': ' ا '}, format='json')
+    assert bad_wh.status_code == 400

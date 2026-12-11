@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { catalogApi } from '../services/catalogApi';
 import { extractApiError, formatFaNumber } from '../utils/formatters';
+import { validateAsciiCode, validateEntityName } from '../utils/validators';
 import Toast from '../components/Toast';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 
@@ -122,6 +123,11 @@ export default function WarehouseSettingsPage() {
 
   const handleSaveWarehouse = async (e) => {
     e.preventDefault();
+    const whErr = validateEntityName(whName, 'نام انبار');
+    if (whErr) {
+      showMessage(whErr, 'error');
+      return;
+    }
     try {
       if (editingWh) {
         const updated = await catalogApi.updateWarehouse(editingWh.id, {
@@ -166,6 +172,11 @@ export default function WarehouseSettingsPage() {
   const handleCreateShelf = async (e) => {
     e.preventDefault();
     if (!selectedWarehouse) return;
+    const codeErr = validateAsciiCode(shelfCode, 'کد قفسه');
+    if (codeErr) {
+      showMessage(codeErr, 'error');
+      return;
+    }
     try {
       await catalogApi.createShelf({
         warehouse: selectedWarehouse.id,
@@ -180,6 +191,11 @@ export default function WarehouseSettingsPage() {
   };
 
   const handleSaveShelfEdit = async (shelfId) => {
+    const codeErr = validateAsciiCode(editingShelfCode, 'کد قفسه');
+    if (codeErr) {
+      showMessage(codeErr, 'error');
+      return;
+    }
     try {
       await catalogApi.updateShelf(shelfId, { code: editingShelfCode.trim() });
       setEditingShelfId(null);
@@ -238,6 +254,12 @@ export default function WarehouseSettingsPage() {
   const handleSaveCategory = async (e) => {
     e.preventDefault();
     setCatError('');
+
+    const catNameErr = validateEntityName(catName, 'نام دسته‌بندی');
+    if (catNameErr) {
+      setCatError(catNameErr);
+      return;
+    }
 
     if (catTaxRate !== '') {
       const parsedTax = Number(catTaxRate);

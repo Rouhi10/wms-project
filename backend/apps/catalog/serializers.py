@@ -6,12 +6,19 @@ from rest_framework.validators import UniqueTogetherValidator
 from .models import Warehouse, Shelf, Category, Product
 
 PERSIAN_CHAR_RE = re.compile(r'[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]')
+ASCII_CODE_RE = re.compile(r'^[A-Za-z0-9._-]+$')
 
 
 class WarehouseSerializer(serializers.ModelSerializer):
     class Meta:
         model = Warehouse
         fields = ['id', 'name', 'address', 'is_active']
+
+    def validate_name(self, value):
+        cleaned = (value or '').strip()
+        if len(cleaned) < 2:
+            raise serializers.ValidationError('نام انبار باید حداقل ۲ کاراکتر باشد.')
+        return cleaned
 
 
 class ShelfSerializer(serializers.ModelSerializer):
@@ -28,6 +35,12 @@ class ShelfSerializer(serializers.ModelSerializer):
             )
         ]
 
+    def validate_code(self, value):
+        cleaned = (value or '').strip()
+        if not cleaned or PERSIAN_CHAR_RE.search(cleaned) or not ASCII_CODE_RE.match(cleaned):
+            raise serializers.ValidationError('کد قفسه باید فقط شامل حروف انگلیسی، اعداد و علامت‌های (- _ .) بدون فاصله باشد.')
+        return cleaned
+
 
 class CategorySerializer(serializers.ModelSerializer):
     effective_tax_rate = serializers.SerializerMethodField()
@@ -43,6 +56,12 @@ class CategorySerializer(serializers.ModelSerializer):
             'effective_tax_rate',
             'is_tax_inherited',
         ]
+
+    def validate_name(self, value):
+        cleaned = (value or '').strip()
+        if len(cleaned) < 2:
+            raise serializers.ValidationError('نام دسته‌بندی باید حداقل ۲ کاراکتر باشد.')
+        return cleaned
 
     def validate_tax_rate(self, value):
         if value is not None and (value < Decimal('0.00') or value > Decimal('100.00')):
@@ -116,10 +135,17 @@ class ProductSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['current_stock']
 
+    def validate_name(self, value):
+        cleaned = (value or '').strip()
+        if len(cleaned) < 2:
+            raise serializers.ValidationError('نام کالا باید حداقل ۲ کاراکتر باشد.')
+        return cleaned
+
     def validate_sku(self, value):
-        if PERSIAN_CHAR_RE.search(value):
-            raise serializers.ValidationError('کد کالا (SKU) نباید شامل حروف فارسی باشد.')
-        return value
+        cleaned = (value or '').strip()
+        if not cleaned or PERSIAN_CHAR_RE.search(cleaned) or not ASCII_CODE_RE.match(cleaned):
+            raise serializers.ValidationError('کد کالا (SKU) باید فقط شامل حروف انگلیسی، اعداد و علامت‌های (- _ .) بدون فاصله باشد.')
+        return cleaned
 
     def validate_last_purchase_price(self, value):
         if value % Decimal('1') != Decimal('0'):
