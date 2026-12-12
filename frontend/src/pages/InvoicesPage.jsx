@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Plus, Pencil, Trash2, Eye, FileText } from 'lucide-react';
+import { Search, Plus, Pencil, Trash2, Eye, FileText, RotateCcw, Ban } from 'lucide-react';
 import { invoicesApi } from '../services/invoicesApi';
 import { extractApiError, formatFaDate, formatToman } from '../utils/formatters';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
@@ -44,6 +44,8 @@ export default function InvoicesPage() {
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [canceling, setCanceling] = useState(false);
   const [toast, setToast] = useState(null);
 
   const showMessage = (message, type = 'success') => {
@@ -97,6 +99,22 @@ export default function InvoicesPage() {
       showMessage(extractApiError(err, 'خطا در حذف پیش‌نویس'), 'error');
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleConfirmCancel = async () => {
+    if (!cancelTarget) return;
+    setCanceling(true);
+    try {
+      await invoicesApi.cancelInvoice(cancelTarget.id);
+      showMessage(`فاکتور «${cancelTarget.invoice_number}» ابطال شد.`);
+      setCancelTarget(null);
+      loadInvoices();
+    } catch (err) {
+      showMessage(extractApiError(err, 'خطا در ابطال فاکتور'), 'error');
+      setCancelTarget(null);
+    } finally {
+      setCanceling(false);
     }
   };
 
@@ -283,13 +301,36 @@ export default function InvoicesPage() {
                               </button>
                             </>
                           ) : (
-                            <button
-                              onClick={() => navigate(`/invoices/${inv.id}`)}
-                              className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>مشاهده / چاپ</span>
-                            </button>
+                            <>
+                              <button
+                                onClick={() => navigate(`/invoices/${inv.id}`)}
+                                className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>مشاهده / چاپ</span>
+                              </button>
+                              {inv.status === 'FINAL' &&
+                                (inv.doc_type === 'SALE' || inv.doc_type === 'PURCHASE') && (
+                                  <>
+                                    <button
+                                      onClick={() =>
+                                        navigate(`/returns?invoice=${inv.invoice_number}`)
+                                      }
+                                      className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                                      title="ثبت مرجوعی"
+                                    >
+                                      <RotateCcw className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                      onClick={() => setCancelTarget(inv)}
+                                      className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                                      title="ابطال فاکتور"
+                                    >
+                                      <Ban className="w-4 h-4" />
+                                    </button>
+                                  </>
+                                )}
+                            </>
                           )}
                         </div>
                       </td>
@@ -310,6 +351,17 @@ export default function InvoicesPage() {
         title="حذف پیش‌نویس فاکتور"
         itemName={deleteTarget?.invoice_number || ''}
         description="این پیش‌نویس هنوز نهایی نشده و هیچ تأثیری بر موجودی انبار نداشته است. با تأیید، پیش‌نویس حذف خواهد شد."
+      />
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(cancelTarget)}
+        onClose={() => setCancelTarget(null)}
+        onConfirm={handleConfirmCancel}
+        loading={canceling}
+        title="ابطال فاکتور نهایی"
+        itemName={cancelTarget?.invoice_number || ''}
+        confirmText="تأیید و ابطال فاکتور"
+        description="با ابطال این فاکتور، موجودی کالاها و مانده حساب طرف حساب برگردانده می‌شود. اگر برای این فاکتور مرجوعی ثبت شده باشد، ابطال مجاز نیست."
       />
 
       <Toast toast={toast} onClose={() => setToast(null)} />

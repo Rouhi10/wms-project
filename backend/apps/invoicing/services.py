@@ -8,7 +8,7 @@ from apps.catalog.models import PriceHistory, Product, StockMovement
 from apps.catalog.services import StockGuardService
 from apps.parties.models import Party
 from apps.parties.services import PartyService
-from .exceptions import InvalidInvoiceStateError
+from .exceptions import InvalidInvoiceStateError, ReturnLimitExceededError
 from .models import Invoice, InvoiceItem
 
 TWO_PLACES = Decimal('0.01')
@@ -62,7 +62,11 @@ class PricingTaxCalculator:
             ).quantize(TWO_PLACES, rounding=ROUND_HALF_UP)
             taxable_base = after_row_discount - global_discount_share
 
-            tax_rate = product.category.get_effective_tax_rate()
+            tax_rate = (
+                PricingTaxCalculator._to_decimal(item_data['tax_rate'], 'tax_rate')
+                if item_data.get('tax_rate') is not None
+                else product.category.get_effective_tax_rate()
+            )
             tax_amount = (taxable_base * (tax_rate / HUNDRED)).quantize(
                 TWO_PLACES, rounding=ROUND_HALF_UP
             )
@@ -494,5 +498,238 @@ class InvoiceService:
                 target_id=invoice.id,
                 before_state=before_state,
                 after_state=after_state,
+            )
+            return invoice
+
+    @staticmethod
+    def process_return(parent_invoice_id: int, items_data: list, user) -> Invoice:
+        if not items_data:
+            raise ValidationError({'items': 'حداقل یک ردیف برای مرجوعی الزامی است.'})
+
+        with transaction.atomic():
+            parent_invoice = Invoice.objects.select_for_update().get(pk=parent_invoice_id)
+            if parent_invoice.status != Invoice.Status.FINAL or parent_invoice.doc_type not in (
+                Invoice.DocType.SALE,
+                Invoice.DocType.PURCHASE,
+            ):
+                raise InvalidInvoiceStateError(
+                    'مرجوعی تنها برای فاکتورهای نهایی فروش یا خرید مجاز است.'
+                )
+
+            parent_items_qs = (
+                InvoiceItem.objects.filter(invoice=parent_invoice)
+                .select_related('product')
+                .order_by('id')
+                .select_for_update()
+            )
+            parent_items_by_id = {it.id: it for it in parent_items_qs}
+            parent_items_by_product = {}
+            for it in parent_items_qs:
+                parent_items_by_product.setdefault(it.product_id, it)
+
+            aggregated_qty: dict[int, int] = {}
+            for row in items_data:
+                qty = int(row.get('quantity', 0))
+                if qty <= 0:
+                    raise ValidationError({'quantity': 'تعداد مرجوعی باید بزرگ‌تر از صفر باشد.'})
+
+                item_id = row.get('invoice_item_id')
+                if item_id is not None:
+                    parent_item = parent_items_by_id.get(int(item_id))
+                elif row.get('product_id') is not None:
+                    parent_item = parent_items_by_product.get(int(row['product_id']))
+                else:
+                    parent_item = None
+
+                if parent_item is None:
+                    raise ValidationError({'items': 'ردیف انتخاب‌شده متعلق به فاکتور مرجع نیست.'})
+
+                aggregated_qty[parent_item.id] = aggregated_qty.get(parent_item.id, 0) + qty
+
+            selected_parent_items = [parent_items_by_id[iid] for iid in sorted(aggregated_qty.keys())]
+            locked_products = StockGuardService.lock_products_for_update(
+                [it.product_id for it in selected_parent_items]
+            )
+
+            cap_violations = []
+            for p_item in selected_parent_items:
+                req_qty = aggregated_qty[p_item.id]
+                remaining = p_item.quantity - p_item.returned_quantity
+                if req_qty > remaining:
+                    product = locked_products[p_item.product_id]
+                    cap_violations.append({
+                        'invoice_item_id': p_item.id,
+                        'product_id': product.id,
+                        'sku': product.sku,
+                        'name': product.name,
+                        'requested': req_qty,
+                        'remaining_returnable': remaining,
+                    })
+
+            if cap_violations:
+                raise ReturnLimitExceededError(
+                    'مقدار مرجوعی بیش از سقف قابل برگشت در فاکتور مرجع است.',
+                    details=cap_violations,
+                )
+
+            if parent_invoice.doc_type == Invoice.DocType.PURCHASE:
+                StockGuardService.validate_stock_availability(
+                    locked_products,
+                    [
+                        {'product_id': p_item.product_id, 'quantity': aggregated_qty[p_item.id]}
+                        for p_item in selected_parent_items
+                    ],
+                )
+
+            before_state = InvoiceService.serialize_invoice_state(parent_invoice)
+
+            calc = PricingTaxCalculator.calculate(
+                [
+                    (
+                        {
+                            'quantity': aggregated_qty[p_item.id],
+                            'unit_price': p_item.unit_price,
+                            'row_discount_pct': p_item.row_discount_pct,
+                            'tax_rate': p_item.tax_rate,
+                        },
+                        locked_products[p_item.product_id],
+                    )
+                    for p_item in selected_parent_items
+                ],
+                parent_invoice.global_discount_pct,
+            )
+
+            return_doc_type = (
+                Invoice.DocType.RETURN_SALE
+                if parent_invoice.doc_type == Invoice.DocType.SALE
+                else Invoice.DocType.RETURN_PURCHASE
+            )
+            now = timezone.now()
+            return_invoice = Invoice.objects.create(
+                invoice_number=InvoiceService._generate_invoice_number(),
+                doc_type=return_doc_type,
+                status=Invoice.Status.FINAL,
+                payment_method=parent_invoice.payment_method,
+                party=parent_invoice.party,
+                parent_invoice=parent_invoice,
+                created_by=user,
+                global_discount_pct=parent_invoice.global_discount_pct,
+                subtotal=calc['subtotal'],
+                total_discount=calc['total_discount'],
+                total_tax=calc['total_tax'],
+                net_payable=calc['net_payable'],
+                finalized_at=now,
+            )
+
+            return_items_to_create = []
+            for p_item, calc_item in zip(selected_parent_items, calc['items']):
+                req_qty = aggregated_qty[p_item.id]
+                p_item.returned_quantity += req_qty
+                p_item.save(update_fields=['returned_quantity'])
+
+                return_items_to_create.append(
+                    InvoiceItem(
+                        invoice=return_invoice,
+                        product=calc_item['product'],
+                        quantity=req_qty,
+                        unit_price=p_item.unit_price,
+                        unit_cost_at_sale=p_item.unit_cost_at_sale,
+                        row_discount_pct=p_item.row_discount_pct,
+                        tax_rate=p_item.tax_rate,
+                        tax_amount=calc_item['tax_amount'],
+                        line_total=calc_item['line_total'],
+                    )
+                )
+
+                product = locked_products[p_item.product_id]
+                if return_doc_type == Invoice.DocType.RETURN_SALE:
+                    StockGuardService.apply_stock_change(
+                        product=product,
+                        quantity_change=req_qty,
+                        movement_type=StockMovement.MovementType.RETURN_IN,
+                        invoice=return_invoice,
+                    )
+                else:
+                    StockGuardService.apply_stock_change(
+                        product=product,
+                        quantity_change=-req_qty,
+                        movement_type=StockMovement.MovementType.RETURN_OUT,
+                        invoice=return_invoice,
+                    )
+
+            InvoiceItem.objects.bulk_create(return_items_to_create)
+
+            if (
+                parent_invoice.party_id
+                and parent_invoice.payment_method == Invoice.PaymentMethod.CREDIT
+            ):
+                if return_doc_type == Invoice.DocType.RETURN_SALE:
+                    PartyService.update_balance(parent_invoice.party_id, -return_invoice.net_payable)
+                else:
+                    PartyService.update_balance(parent_invoice.party_id, return_invoice.net_payable)
+
+            AuditService.log_event(
+                user=user,
+                action_type='INVOICE_RETURN',
+                target_model='Invoice',
+                target_id=return_invoice.id,
+                before_state=before_state,
+                after_state=InvoiceService.serialize_invoice_state(return_invoice),
+            )
+            return return_invoice
+
+    @staticmethod
+    def cancel_invoice(invoice_id: int, user) -> Invoice:
+        with transaction.atomic():
+            invoice = Invoice.objects.select_for_update().get(pk=invoice_id)
+            if invoice.status != Invoice.Status.FINAL or invoice.doc_type not in (
+                Invoice.DocType.SALE,
+                Invoice.DocType.PURCHASE,
+            ):
+                raise InvalidInvoiceStateError('تنها فاکتورهای نهایی فروش یا خرید قابل ابطال هستند.')
+
+            if (
+                invoice.items.filter(returned_quantity__gt=0).exists()
+                or Invoice.objects.filter(parent_invoice=invoice).exists()
+            ):
+                raise InvalidInvoiceStateError(
+                    'فاکتوری که دارای سند مرجوعی است قابل ابطال نیست.'
+                )
+
+            before_state = InvoiceService.serialize_invoice_state(invoice)
+            items = list(invoice.items.order_by('id'))
+            locked_products = StockGuardService.lock_products_for_update(
+                [it.product_id for it in items]
+            )
+
+            if invoice.doc_type == Invoice.DocType.PURCHASE:
+                StockGuardService.validate_stock_availability(locked_products, items)
+
+            for item in items:
+                product = locked_products[item.product_id]
+                delta = item.quantity if invoice.doc_type == Invoice.DocType.SALE else -item.quantity
+                StockGuardService.apply_stock_change(
+                    product=product,
+                    quantity_change=delta,
+                    movement_type=StockMovement.MovementType.CANCEL_REVERSAL,
+                    invoice=invoice,
+                )
+
+            if invoice.party_id and invoice.payment_method == Invoice.PaymentMethod.CREDIT:
+                if invoice.doc_type == Invoice.DocType.SALE:
+                    PartyService.update_balance(invoice.party_id, -invoice.net_payable)
+                else:
+                    PartyService.update_balance(invoice.party_id, invoice.net_payable)
+
+            invoice.status = Invoice.Status.CANCELED
+            invoice.save(update_fields=['status'])
+
+            AuditService.log_event(
+                user=user,
+                action_type='INVOICE_CANCEL',
+                target_model='Invoice',
+                target_id=invoice.id,
+                before_state=before_state,
+                after_state=InvoiceService.serialize_invoice_state(invoice),
             )
             return invoice

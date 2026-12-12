@@ -11,6 +11,7 @@ from .serializers import (
     InvoiceDetailSerializer,
     InvoiceListSerializer,
     InvoiceWriteSerializer,
+    ReturnCreateSerializer,
 )
 from .services import InvoiceService
 
@@ -24,8 +25,9 @@ def _raise_drf_validation(exc: DjangoValidationError):
 class InvoiceViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         qs = (
-            Invoice.objects.select_related('party', 'created_by')
+            Invoice.objects.select_related('party', 'created_by', 'parent_invoice')
             .prefetch_related(
+                'return_invoices',
                 'items',
                 'items__product',
                 'items__product__shelf',
@@ -107,6 +109,35 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         instance = self.get_object()
         try:
             invoice = InvoiceService.finalize_invoice(instance.pk, request.user)
+        except DjangoValidationError as exc:
+            _raise_drf_validation(exc)
+
+        detail = InvoiceDetailSerializer(self.get_queryset().get(pk=invoice.pk))
+        return Response(detail.data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], url_path='return')
+    def register_return(self, request, pk=None):
+        instance = self.get_object()
+        serializer = ReturnCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            return_invoice = InvoiceService.process_return(
+                instance.pk,
+                serializer.validated_data['items'],
+                request.user,
+            )
+        except DjangoValidationError as exc:
+            _raise_drf_validation(exc)
+
+        detail = InvoiceDetailSerializer(self.get_queryset().get(pk=return_invoice.pk))
+        return Response(detail.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'])
+    def cancel(self, request, pk=None):
+        instance = self.get_object()
+        try:
+            invoice = InvoiceService.cancel_invoice(instance.pk, request.user)
         except DjangoValidationError as exc:
             _raise_drf_validation(exc)
 

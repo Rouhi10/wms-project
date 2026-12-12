@@ -25,6 +25,21 @@ class InvoiceItemInputSerializer(serializers.Serializer):
     )
 
 
+class ReturnItemInputSerializer(serializers.Serializer):
+    invoice_item_id = serializers.IntegerField(required=False)
+    product_id = serializers.IntegerField(required=False)
+    quantity = serializers.IntegerField(min_value=1)
+
+    def validate(self, attrs):
+        if attrs.get('invoice_item_id') is None and attrs.get('product_id') is None:
+            raise serializers.ValidationError('شناسه ردیف فاکتور یا شناسه کالا الزامی است.')
+        return attrs
+
+
+class ReturnCreateSerializer(serializers.Serializer):
+    items = ReturnItemInputSerializer(many=True, allow_empty=False)
+
+
 class InvoiceItemDetailSerializer(serializers.ModelSerializer):
     product_sku = serializers.CharField(source='product.sku', read_only=True)
     product_name = serializers.CharField(source='product.name', read_only=True)
@@ -57,6 +72,10 @@ class InvoiceListSerializer(serializers.ModelSerializer):
     party_name = serializers.CharField(source='party.name', read_only=True, default=None)
     created_by_username = serializers.CharField(source='created_by.username', read_only=True)
     items_count = serializers.IntegerField(source='items.count', read_only=True)
+    parent_invoice_number = serializers.CharField(
+        source='parent_invoice.invoice_number', read_only=True, default=None
+    )
+    has_returns = serializers.SerializerMethodField()
 
     class Meta:
         model = Invoice
@@ -68,6 +87,9 @@ class InvoiceListSerializer(serializers.ModelSerializer):
             'payment_method',
             'party',
             'party_name',
+            'parent_invoice',
+            'parent_invoice_number',
+            'has_returns',
             'created_by_username',
             'global_discount_pct',
             'subtotal',
@@ -79,6 +101,9 @@ class InvoiceListSerializer(serializers.ModelSerializer):
             'finalized_at',
         ]
 
+    def get_has_returns(self, obj) -> bool:
+        return obj.return_invoices.exists()
+
 
 class InvoiceDetailSerializer(serializers.ModelSerializer):
     party_name = serializers.CharField(source='party.name', read_only=True, default=None)
@@ -86,6 +111,10 @@ class InvoiceDetailSerializer(serializers.ModelSerializer):
     party_phone = serializers.CharField(source='party.phone', read_only=True, default='')
     party_address = serializers.CharField(source='party.address', read_only=True, default='')
     created_by_username = serializers.CharField(source='created_by.username', read_only=True)
+    parent_invoice_number = serializers.CharField(
+        source='parent_invoice.invoice_number', read_only=True, default=None
+    )
+    has_returns = serializers.SerializerMethodField()
     items = InvoiceItemDetailSerializer(many=True, read_only=True)
 
     class Meta:
@@ -102,6 +131,8 @@ class InvoiceDetailSerializer(serializers.ModelSerializer):
             'party_phone',
             'party_address',
             'parent_invoice',
+            'parent_invoice_number',
+            'has_returns',
             'created_by',
             'created_by_username',
             'global_discount_pct',
@@ -113,6 +144,9 @@ class InvoiceDetailSerializer(serializers.ModelSerializer):
             'finalized_at',
             'items',
         ]
+
+    def get_has_returns(self, obj) -> bool:
+        return obj.return_invoices.exists()
 
 
 class InvoiceWriteSerializer(serializers.ModelSerializer):

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Search, Plus, Pencil, Trash2, RotateCcw, AlertTriangle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Search, Plus, Pencil, Trash2, RotateCcw, AlertTriangle, History } from 'lucide-react';
 import { catalogApi } from '../services/catalogApi';
 import { extractApiError, formatFaNumber, formatToman } from '../utils/formatters';
 import ProductModal from '../components/ProductModal';
@@ -7,6 +8,7 @@ import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import Toast from '../components/Toast';
 
 export default function ProductsPage() {
+  const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
   const [shelves, setShelves] = useState([]);
@@ -343,6 +345,13 @@ export default function ProductsPage() {
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="flex items-center justify-center gap-1">
+                        <button
+                          onClick={() => navigate(`/reports?tab=cardex&product=${p.id}`)}
+                          className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                          title="کاردکس کالا"
+                        >
+                          <History className="w-4 h-4" />
+                        </button>
                         <button
                           onClick={() => {
                             setEditingProduct(p);

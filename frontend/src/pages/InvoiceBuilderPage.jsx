@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   Plus,
@@ -9,12 +9,15 @@ import {
   Printer,
   Lock,
   AlertTriangle,
+  RotateCcw,
+  Ban,
 } from 'lucide-react';
 import { catalogApi } from '../services/catalogApi';
 import { partiesApi } from '../services/partiesApi';
 import { invoicesApi } from '../services/invoicesApi';
 import { extractApiError, formatFaNumber, formatToman } from '../utils/formatters';
 import SplitPrintModal from '../components/SplitPrintModal';
+import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import Toast from '../components/Toast';
 
 const emptyRow = () => ({
@@ -27,6 +30,7 @@ const emptyRow = () => ({
 
 export default function InvoiceBuilderPage() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const isNew = !id;
 
@@ -34,7 +38,8 @@ export default function InvoiceBuilderPage() {
   const [parties, setParties] = useState([]);
   const [invoice, setInvoice] = useState(null);
 
-  const [docType, setDocType] = useState('SALE');
+  const initialDocType = searchParams.get('doc_type') === 'PURCHASE' ? 'PURCHASE' : 'SALE';
+  const [docType, setDocType] = useState(initialDocType);
   const [paymentMethod, setPaymentMethod] = useState('CASH');
   const [isWalkIn, setIsWalkIn] = useState(false);
   const [partyId, setPartyId] = useState('');
@@ -44,6 +49,8 @@ export default function InvoiceBuilderPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [canceling, setCanceling] = useState(false);
   const [conflictError, setConflictError] = useState(null);
   const [formError, setFormError] = useState('');
   const [printOpen, setPrintOpen] = useState(false);
@@ -356,6 +363,30 @@ export default function InvoiceBuilderPage() {
     }
   };
 
+  const handleCancelInvoice = async () => {
+    if (!invoice) return;
+    setCanceling(true);
+    setConflictError(null);
+    setFormError('');
+    try {
+      const canceled = await invoicesApi.cancelInvoice(invoice.id);
+      setInvoice(canceled);
+      setRows(mapInvoiceItemsToRows(canceled));
+      setCancelOpen(false);
+      showMessage(`فاکتور ${canceled.invoice_number} با موفقیت ابطال شد.`);
+    } catch (apiErr) {
+      setCancelOpen(false);
+      if (apiErr?.response?.status === 409) {
+        setConflictError(apiErr.response.data);
+        showMessage(apiErr.response.data?.detail || 'امکان ابطال این فاکتور وجود ندارد.', 'error');
+      } else {
+        showMessage(extractApiError(apiErr, 'خطا در ابطال فاکتور.'), 'error');
+      }
+    } finally {
+      setCanceling(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-slate-400 text-sm">
@@ -399,6 +430,15 @@ export default function InvoiceBuilderPage() {
                   <span>قفل قیمت فعال</span>
                 </span>
               )}
+              {invoice?.parent_invoice_number && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/invoices/${invoice.parent_invoice}`)}
+                  className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700"
+                >
+                  مرجع: {invoice.parent_invoice_number}
+                </button>
+              )}
             </div>
             <p className="text-xs text-slate-500 mt-1">
               {isReadOnly
@@ -409,14 +449,36 @@ export default function InvoiceBuilderPage() {
         </div>
 
         {status === 'FINAL' && (
-          <button
-            type="button"
-            onClick={() => setPrintOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-xl transition-colors"
-          >
-            <Printer className="w-4 h-4" />
-            <span>چاپ فاکتور / حواله</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {(docType === 'SALE' || docType === 'PURCHASE') && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/returns?invoice=${invoice.invoice_number}`)}
+                  className="flex items-center gap-1.5 px-3.5 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-sm font-medium rounded-xl transition-colors"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>ثبت مرجوعی</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCancelOpen(true)}
+                  className="flex items-center gap-1.5 px-3.5 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-sm font-medium rounded-xl transition-colors"
+                >
+                  <Ban className="w-4 h-4" />
+                  <span>ابطال فاکتور</span>
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => setPrintOpen(true)}
+              className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-xl transition-colors"
+            >
+              <Printer className="w-4 h-4" />
+              <span>چاپ فاکتور / حواله</span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -779,6 +841,17 @@ export default function InvoiceBuilderPage() {
         isOpen={printOpen}
         onClose={() => setPrintOpen(false)}
         invoice={invoice}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        onConfirm={handleCancelInvoice}
+        loading={canceling}
+        title="ابطال فاکتور نهایی"
+        itemName={invoice?.invoice_number || ''}
+        confirmText="تأیید و ابطال فاکتور"
+        description="با ابطال این فاکتور، وضعیت آن به «باطل» تغییر می‌یابد، موجودی کالاها و مانده حساب طرف حساب (در صورت نسیه بودن) برگردانده می‌شود و سند در کاردکس ثبت خواهد شد. در صورتی که برای این فاکتور مرجوعی ثبت شده باشد، ابطال امکان‌پذیر نیست."
       />
 
       <Toast toast={toast} onClose={() => setToast(null)} />

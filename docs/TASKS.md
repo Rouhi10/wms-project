@@ -30,7 +30,7 @@ Update checkboxes (`[x]`) as each item is implemented and verified with tests.
 - [x] Frontend: Page 6 (Invoices List) and Page 7 (Invoice Builder + live stock check + Modal 3 Split Print Preview with `@media print`).
 
 ## Phase 4: Returns, Cancellation, Reports & Dashboard
-- [ ] Backend: `InvoiceService.process_return()` (return cap validation + locked price refund) and `InvoiceService.cancel_invoice()` (block if returns exist).
-- [ ] Backend: Endpoints for Dashboard KPIs, Cardex, Price History, Low Stock Alerts, Party Balances, and Audit Log.
-- [ ] Backend Tests: `pytest` tests for partial/full returns, exceeding return cap (`409`), and canceling invoices with/without returns.
-- [ ] Frontend: Page 8 (Returns), Page 9 (4 Report tabs + Audit Before/After viewer), and Page 2 (Dashboard wired to live KPIs).
+- [x] Backend: `InvoiceService.process_return()` (return cap validation + locked price refund) and `InvoiceService.cancel_invoice()` (block if returns exist).
+- [x] Backend: Endpoints for Dashboard KPIs, Cardex, Price History, Low Stock Alerts, Party Balances, and Audit Log.
+- [x] Backend Tests: `pytest` tests for partial/full returns, exceeding return cap (`409`), and canceling invoices with/without returns.
+- [x] Frontend: Page 8 (Returns), Page 9 (4 Report tabs + Audit Before/After viewer), and Page 2 (Dashboard wired to live KPIs).
