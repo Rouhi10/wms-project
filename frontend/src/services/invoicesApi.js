@@ -15,4 +15,7 @@ export const invoicesApi = {
   updateInvoice: (id, data) => apiClient.put(`/invoices/${id}/`, data).then((res) => res.data),
   deleteInvoice: (id) => apiClient.delete(`/invoices/${id}/`),
   finalizeInvoice: (id) => apiClient.post(`/invoices/${id}/finalize/`).then((res) => res.data),
+  registerReturn: (id, items) =>
+    apiClient.post(`/invoices/${id}/return/`, { items }).then((res) => res.data),
+  cancelInvoice: (id) => apiClient.post(`/invoices/${id}/cancel/`).then((res) => res.data),
 };
