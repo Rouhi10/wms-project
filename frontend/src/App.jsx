@@ -2,7 +2,14 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import AppShell from './components/AppShell';
 import LoginPage from './pages/LoginPage';
-import PlaceholderDashboard from './pages/PlaceholderDashboard';
+import DashboardPage from './pages/DashboardPage';
+import WarehouseSettingsPage from './pages/WarehouseSettingsPage';
+import ProductsPage from './pages/ProductsPage';
+import PartiesPage from './pages/PartiesPage';
+import InvoicesPage from './pages/InvoicesPage';
+import InvoiceBuilderPage from './pages/InvoiceBuilderPage';
+import ReturnsPage from './pages/ReturnsPage';
+import ReportsPage from './pages/ReportsPage';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -30,8 +37,16 @@ export default function App() {
               </ProtectedRoute>
             }
           >
-            <Route index element={<PlaceholderDashboard />} />
-            <Route path="*" element={<PlaceholderDashboard />} />
+            <Route index element={<DashboardPage />} />
+            <Route path="settings/warehouse" element={<WarehouseSettingsPage />} />
+            <Route path="products" element={<ProductsPage />} />
+            <Route path="parties" element={<PartiesPage />} />
+            <Route path="invoices" element={<InvoicesPage />} />
+            <Route path="invoices/new" element={<InvoiceBuilderPage />} />
+            <Route path="invoices/:id" element={<InvoiceBuilderPage />} />
+            <Route path="returns" element={<ReturnsPage />} />
+            <Route path="reports" element={<ReportsPage />} />
+            <Route path="*" element={<DashboardPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

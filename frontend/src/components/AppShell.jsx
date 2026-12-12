@@ -14,9 +14,9 @@ import { useAuth } from '../context/AuthContext';
 
 const navItems = [
   { to: '/', label: 'داشبورد', icon: LayoutDashboard, end: true },
-  { to: '/settings/warehouse', label: 'انبارها و دسته‌بندی', icon: Warehouse },
+  { to: '/settings/warehouse', label: 'انبارها و دسته‌بندی‌ها', icon: Warehouse },
   { to: '/products', label: 'کالاها', icon: Package },
-  { to: '/parties', label: 'طرف‌حساب‌ها', icon: Users },
+  { to: '/parties', label: 'مدیریت طرفین حساب', icon: Users },
   { to: '/invoices', label: 'فاکتورها', icon: FileText },
   { to: '/returns', label: 'مرجوعی', icon: RotateCcw },
   { to: '/reports', label: 'گزارش‌ها و ممیزی', icon: BarChart3 },
