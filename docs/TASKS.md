@@ -23,11 +23,11 @@ Update checkboxes (`[x]`) as each item is implemented and verified with tests.
 - [x] Frontend: Page 5 (Parties tabs + Add/Edit Modal with dynamic corporate fields).
 
 ## Phase 3: Core Invoicing Engine (Stock Guard, Price Lock & Split Print)
-- [ ] Backend: `Invoice` & `InvoiceItem` models, `AuditLog` model, and `AuditService.log_event()`.
-- [ ] Backend: `InvoiceService` (`create_draft`, `finalize_invoice`) + `StockGuardService` (`validate_stock_availability`, `apply_stock_change`) with `transaction.atomic()` and `order_by('id').select_for_update()`.
-- [ ] Backend: Price Lock (`unit_cost_at_sale`), row/global discounts, category tax, `PriceHistory` on purchase, and `409 Conflict` exception handler.
-- [ ] Backend Tests: `pytest` tests for Stock Guard (`409` + rollback), Price Lock immutability, discount/tax `Decimal` accuracy, walk-in guest sales, and AuditLog creation.
-- [ ] Frontend: Page 6 (Invoices List) and Page 7 (Invoice Builder + live stock check + Modal 3 Split Print Preview with `@media print`).
+- [x] Backend: `Invoice` & `InvoiceItem` models, `AuditLog` model, and `AuditService.log_event()`.
+- [x] Backend: `InvoiceService` (`create_draft`, `finalize_invoice`) + `StockGuardService` (`validate_stock_availability`, `apply_stock_change`) with `transaction.atomic()` and `order_by('id').select_for_update()`.
+- [x] Backend: Price Lock (`unit_cost_at_sale`), row/global discounts, category tax, `PriceHistory` on purchase, and `409 Conflict` exception handler.
+- [x] Backend Tests: `pytest` tests for Stock Guard (`409` + rollback), Price Lock immutability, discount/tax `Decimal` accuracy, walk-in guest sales, and AuditLog creation.
+- [x] Frontend: Page 6 (Invoices List) and Page 7 (Invoice Builder + live stock check + Modal 3 Split Print Preview with `@media print`).
 
 ## Phase 4: Returns, Cancellation, Reports & Dashboard
 - [ ] Backend: `InvoiceService.process_return()` (return cap validation + locked price refund) and `InvoiceService.cancel_invoice()` (block if returns exist).

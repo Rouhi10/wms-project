@@ -1,8 +1,10 @@
 import re
+from collections import defaultdict
 from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from apps.invoicing.exceptions import InsufficientStockError
 from .models import Warehouse, Shelf, Category, Product, StockMovement, PriceHistory
 
 PERSIAN_CHAR_RE = re.compile(r'[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]')
@@ -25,6 +27,76 @@ class StockGuardService:
             movement_type=StockMovement.MovementType.INITIAL,
             quantity_change=qty,
             stock_after=qty,
+        )
+
+    @staticmethod
+    def lock_products_for_update(product_ids: list[int]) -> dict[int, Product]:
+        unique_ids = sorted(set(product_ids))
+        if not unique_ids:
+            return {}
+        locked = (
+            Product.objects.filter(id__in=unique_ids)
+            .order_by('id')
+            .select_for_update()
+        )
+        return {p.id: p for p in locked}
+
+    @staticmethod
+    def validate_stock_availability(locked_products: dict[int, Product], items) -> None:
+        requested_totals: dict[int, int] = defaultdict(int)
+        for item in items:
+            pid = item.product_id if hasattr(item, 'product_id') else item['product_id']
+            qty = item.quantity if hasattr(item, 'quantity') else item['quantity']
+            requested_totals[pid] += int(qty)
+
+        violations = []
+        for pid in sorted(requested_totals.keys()):
+            product = locked_products[pid]
+            requested = requested_totals[pid]
+            if requested > product.current_stock:
+                violations.append({
+                    'product_id': product.id,
+                    'sku': product.sku,
+                    'name': product.name,
+                    'requested': requested,
+                    'available': product.current_stock,
+                })
+
+        if violations:
+            raise InsufficientStockError(
+                'موجودی انبار برای یک یا چند کالا کافی نیست.',
+                details=violations,
+            )
+
+    @staticmethod
+    def apply_stock_change(
+        product: Product,
+        quantity_change: int,
+        movement_type: str,
+        invoice=None,
+    ) -> StockMovement:
+        new_stock = product.current_stock + quantity_change
+        if new_stock < 0:
+            raise InsufficientStockError(
+                'موجودی انبار کافی نیست.',
+                details=[{
+                    'product_id': product.id,
+                    'sku': product.sku,
+                    'name': product.name,
+                    'requested': abs(quantity_change),
+                    'available': product.current_stock,
+                }],
+            )
+
+        product.current_stock = new_stock
+        product.save(update_fields=['current_stock'])
+
+        return StockMovement.objects.create(
+            product=product,
+            invoice=invoice,
+            movement_type=movement_type,
+            quantity_change=quantity_change,
+            stock_after=new_stock,
         )
 
 

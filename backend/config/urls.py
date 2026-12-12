@@ -12,4 +12,5 @@ urlpatterns = [
     path('api/v1/auth/me/', me_view, name='auth-me'),
     path('api/v1/', include('apps.catalog.urls')),
     path('api/v1/', include('apps.parties.urls')),
+    path('api/v1/', include('apps.invoicing.urls')),
 ]
