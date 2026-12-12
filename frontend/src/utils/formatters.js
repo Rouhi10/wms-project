@@ -12,6 +12,21 @@ export function formatFaNumber(value) {
   return new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 2 }).format(num);
 }
 
+export function formatFaDate(isoString) {
+  if (!isoString) return '—';
+  try {
+    return new Intl.DateTimeFormat('fa-IR', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(isoString));
+  } catch {
+    return isoString;
+  }
+}
+
 export function extractApiError(err, fallback = 'خطایی در ارتباط با سرور رخ داد.') {
   const data = err?.response?.data;
   if (!data) return fallback;

@@ -6,6 +6,8 @@ import PlaceholderDashboard from './pages/PlaceholderDashboard';
 import WarehouseSettingsPage from './pages/WarehouseSettingsPage';
 import ProductsPage from './pages/ProductsPage';
 import PartiesPage from './pages/PartiesPage';
+import InvoicesPage from './pages/InvoicesPage';
+import InvoiceBuilderPage from './pages/InvoiceBuilderPage';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -37,6 +39,9 @@ export default function App() {
             <Route path="settings/warehouse" element={<WarehouseSettingsPage />} />
             <Route path="products" element={<ProductsPage />} />
             <Route path="parties" element={<PartiesPage />} />
+            <Route path="invoices" element={<InvoicesPage />} />
+            <Route path="invoices/new" element={<InvoiceBuilderPage />} />
+            <Route path="invoices/:id" element={<InvoiceBuilderPage />} />
             <Route path="*" element={<PlaceholderDashboard />} />
           </Route>
         </Routes>

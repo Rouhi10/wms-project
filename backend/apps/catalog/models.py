@@ -171,6 +171,13 @@ class StockMovement(models.Model):
         on_delete=models.PROTECT,
         related_name='stock_movements',
     )
+    invoice = models.ForeignKey(
+        'invoicing.Invoice',
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name='stock_movements',
+    )
     movement_type = models.CharField(max_length=20, choices=MovementType.choices)
     quantity_change = models.IntegerField()
     stock_after = models.IntegerField()
@@ -193,6 +200,13 @@ class PriceHistory(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name='price_changes',
+    )
+    source_invoice = models.ForeignKey(
+        'invoicing.Invoice',
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name='price_histories',
     )
     old_purchase_price = models.DecimalField(max_digits=15, decimal_places=2)
     new_purchase_price = models.DecimalField(max_digits=15, decimal_places=2)
