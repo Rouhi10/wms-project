@@ -36,7 +36,7 @@ export default function AppShell() {
       {/* Fixed Right RTL Sidebar */}
       <aside className="w-64 bg-white border-l border-slate-200 flex flex-col fixed inset-y-0 right-0 z-20">
         <div className="h-16 px-6 flex items-center border-b border-slate-200">
-          <span className="text-lg font-bold text-blue-600">سامانه انبارداری</span>
+          <span className="text-lg font-bold text-blue-600">سامانه انبار یار</span>
         </div>
         <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
           {navItems.map((item) => {
