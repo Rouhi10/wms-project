@@ -10,6 +10,32 @@
   }
 }
 
+/* پس‌زمینه‌ی «کف انبار زنده» */
+.warehouse-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(135deg, #e6f0ff, #f9fbff 35%, #eaf9f3 70%, #f1ecff);
+}
+
+.warehouse-tile {
+  opacity: 0;
+  animation: warehouse-lit ease-in-out infinite;
+}
+
+@keyframes warehouse-lit {
+  50% {
+    opacity: 0.75;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .warehouse-tile {
+    animation: none;
+  }
+}
+
 @media print {
   body * {
     visibility: hidden !important;

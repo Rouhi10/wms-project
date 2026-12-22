@@ -93,7 +93,7 @@ export default function SplitPrintModal({ isOpen, onClose, invoice }) {
                 <p className="text-xs text-slate-500 mt-1">
                   {isDispatch
                     ? 'برگه عملیات انبار — فاقد اطلاعات مالی و قیمت'
-                    : 'سامانه مدیریت انبار و صدور فاکتور'}
+                    : 'سامانه انبار یار'}
                 </p>
               </div>
               <div className="text-left space-y-1 text-xs">
