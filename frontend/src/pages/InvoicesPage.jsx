@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, Plus, Pencil, Trash2, Eye, FileText, RotateCcw, Ban } from 'lucide-react';
 import { invoicesApi } from '../services/invoicesApi';
 import { extractApiError, formatFaDate, formatToman } from '../utils/formatters';
@@ -32,10 +32,16 @@ const PAYMENT_LABELS = {
   CREDIT: 'نسیه',
 };
 
+const VALID_STATUSES = new Set(['', 'DRAFT', 'FINAL', 'CANCELED']);
+
 export default function InvoicesPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialStatus = searchParams.get('status') || '';
   const [docTypeTab, setDocTypeTab] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState(
+    VALID_STATUSES.has(initialStatus) ? initialStatus : ''
+  );
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [search, setSearch] = useState('');
@@ -51,6 +57,24 @@ export default function InvoicesPage() {
   const showMessage = (message, type = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
+  };
+
+  useEffect(() => {
+    const urlStatus = searchParams.get('status') || '';
+    if (VALID_STATUSES.has(urlStatus) && urlStatus !== statusFilter) {
+      setStatusFilter(urlStatus);
+    }
+  }, [searchParams]);
+
+  const handleStatusChange = (value) => {
+    setStatusFilter(value);
+    const next = new URLSearchParams(searchParams);
+    if (value) {
+      next.set('status', value);
+    } else {
+      next.delete('status');
+    }
+    setSearchParams(next, { replace: true });
   };
 
   const loadInvoices = async () => {
@@ -173,7 +197,7 @@ export default function InvoicesPage() {
           <label className="block text-xs font-medium text-slate-600 mb-1">وضعیت</label>
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => handleStatusChange(e.target.value)}
             className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
           >
             <option value="">همه وضعیت‌ها</option>
