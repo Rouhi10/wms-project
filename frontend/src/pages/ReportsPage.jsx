@@ -189,6 +189,7 @@ export default function ReportsPage() {
   });
   const [lsWarehouse, setLsWarehouse] = useState('');
   const [lsCategory, setLsCategory] = useState('');
+  const [lsStockStatus, setLsStockStatus] = useState(searchParams.get('stock_status') || 'all');
   const [lowStockRows, setLowStockRows] = useState([]);
 
   // Tab 4: Audit Log
@@ -208,11 +209,15 @@ export default function ReportsPage() {
   useEffect(() => {
     const tabParam = searchParams.get('tab');
     const prodParam = searchParams.get('product');
+    const stockParam = searchParams.get('stock_status');
     if (tabParam && REPORT_TABS.some((t) => t.key === tabParam)) {
       setActiveTab(tabParam);
     }
     if (prodParam) {
       setCardexProduct(prodParam);
+    }
+    if (stockParam && ['all', 'out_of_stock', 'low_stock'].includes(stockParam)) {
+      setLsStockStatus(stockParam);
     }
   }, [searchParams]);
 
@@ -266,10 +271,14 @@ export default function ReportsPage() {
       .catch((err) => showMessage(extractApiError(err, 'خطا در دریافت تراز اشخاص')));
 
     reportsApi
-      .getLowStock({ warehouse: lsWarehouse, category: lsCategory })
+      .getLowStock({
+        warehouse: lsWarehouse,
+        category: lsCategory,
+        stock_status: lsStockStatus,
+      })
       .then(setLowStockRows)
       .catch((err) => showMessage(extractApiError(err, 'خطا در دریافت هشدارهای موجودی')));
-  }, [activeTab, balanceType, lsWarehouse, lsCategory]);
+  }, [activeTab, balanceType, lsWarehouse, lsCategory, lsStockStatus]);
 
   useEffect(() => {
     if (activeTab !== 'audit') return;
@@ -618,7 +627,24 @@ export default function ReportsPage() {
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="p-4 border-b border-slate-200 space-y-3">
               <h3 className="font-bold text-sm text-slate-900">گزارش کالاهای نیازمند سفارش</h3>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select
+                  value={lsStockStatus}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setLsStockStatus(val);
+                    const next = new URLSearchParams(searchParams);
+                    next.set('tab', 'balances');
+                    if (val === 'all') next.delete('stock_status');
+                    else next.set('stock_status', val);
+                    setSearchParams(next, { replace: true });
+                  }}
+                  className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs"
+                >
+                  <option value="all">همه موارد (ناموجود و کم‌موجود)</option>
+                  <option value="out_of_stock">فقط ناموجود (۰)</option>
+                  <option value="low_stock">فقط کم‌موجود</option>
+                </select>
                 <select
                   value={lsWarehouse}
                   onChange={(e) => setLsWarehouse(e.target.value)}
@@ -675,8 +701,16 @@ export default function ReportsPage() {
                           {item.warehouse_name} / {item.shelf_code}
                         </td>
                         <td className="py-3 px-4 text-center">
-                          <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 font-semibold">
-                            {formatFaNumber(item.current_stock)}
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-semibold ${
+                              item.current_stock === 0
+                                ? 'bg-rose-50 text-rose-700'
+                                : 'bg-amber-50 text-amber-700'
+                            }`}
+                          >
+                            {item.current_stock === 0
+                              ? 'ناموجود'
+                              : formatFaNumber(item.current_stock)}
                           </span>
                         </td>
                         <td className="py-3 px-4 text-center text-slate-600">
