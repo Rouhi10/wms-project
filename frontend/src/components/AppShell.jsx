@@ -61,6 +61,7 @@ export default function AppShell() {
   const [profileOpen, setProfileOpen] = useState(false);
 
   const profileMenuRef = useRef(null);
+  const mainRef = useRef(null);
   const pageTitle = getPageTitle(location.pathname);
 
   // Enable CSS transitions only after first paint so refresh never flickers
@@ -78,9 +79,10 @@ export default function AppShell() {
     }
   }, [collapsed]);
 
-  // Close mobile drawer on route change
+  // Close mobile drawer and reset scroll position on route change
   useEffect(() => {
     setMobileOpen(false);
+    mainRef.current?.scrollTo({ top: 0 });
   }, [location.pathname]);
 
   // Close profile dropdown on outside click and Escape for both menus
@@ -125,7 +127,7 @@ export default function AppShell() {
     : '';
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className="app-shell h-screen overflow-hidden bg-slate-50 flex">
       {/* Mobile Backdrop Overlay */}
       {mobileOpen && (
         <div
@@ -207,12 +209,12 @@ export default function AppShell() {
 
       {/* Main Content Area */}
       <div
-        className={`flex-1 flex flex-col min-w-0 mr-0 ${
+        className={`app-content flex-1 flex flex-col min-w-0 h-screen overflow-hidden mr-0 ${
           collapsed ? 'lg:mr-20' : 'lg:mr-56'
         } ${contentTransition}`}
       >
         {/* Top Header Bar */}
-        <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-10">
+        <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0 z-10">
           <div className="flex items-center gap-3 min-w-0">
             {/* Mobile Hamburger Toggle */}
             <button
@@ -301,7 +303,7 @@ export default function AppShell() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6">
+        <main ref={mainRef} className="app-main flex-1 overflow-y-auto p-4 sm:p-6">
           <Outlet />
         </main>
       </div>

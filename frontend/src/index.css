@@ -36,7 +36,39 @@
   }
 }
 
+/* Slim modern scrollbar for main scrollable area */
+.app-main {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.app-main::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.app-main::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.app-main::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 9999px;
+}
+
+.app-main::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
+}
+
 @media print {
+  html,
+  body,
+  .app-shell,
+  .app-content,
+  .app-main {
+    height: auto !important;
+    overflow: visible !important;
+  }
   body * {
     visibility: hidden !important;
   }
