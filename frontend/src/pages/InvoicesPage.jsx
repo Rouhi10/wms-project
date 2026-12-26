@@ -5,6 +5,7 @@ import { invoicesApi } from '../services/invoicesApi';
 import { extractApiError, formatFaDate, formatToman } from '../utils/formatters';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import DataTable from '../components/DataTable';
+import JalaliDatePicker from '../components/JalaliDatePicker';
 import { useNotification } from '../context/NotificationContext';
 
 const DOC_TABS = [
@@ -333,23 +334,19 @@ export default function InvoicesPage() {
 
         <div className="md:col-span-3">
           <label className="block text-xs font-medium text-slate-600 mb-1">از تاریخ</label>
-          <input
-            type="date"
+          <JalaliDatePicker
             value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-            dir="ltr"
+            onChange={setDateFrom}
+            placeholder="از تاریخ (شمسی)"
           />
         </div>
 
         <div className="md:col-span-3">
           <label className="block text-xs font-medium text-slate-600 mb-1">تا تاریخ</label>
-          <input
-            type="date"
+          <JalaliDatePicker
             value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-            dir="ltr"
+            onChange={setDateTo}
+            placeholder="تا تاریخ (شمسی)"
           />
         </div>
       </div>

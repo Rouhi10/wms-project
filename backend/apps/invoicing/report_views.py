@@ -8,6 +8,7 @@ from rest_framework.response import Response
 
 from apps.catalog.models import PriceHistory, Product, StockMovement
 from apps.parties.models import Party
+from .date_utils import apply_local_date_range, get_jalali_month_start, get_local_day_bounds
 from .models import Invoice, InvoiceItem
 
 
@@ -52,9 +53,8 @@ def _gross_profit_between(start_dt, end_dt):
 def dashboard_report(request):
     tz = timezone.get_current_timezone()
     today = timezone.localdate()
-    today_start = timezone.make_aware(datetime.combine(today, time.min), tz)
-    tomorrow_start = today_start + timedelta(days=1)
-    month_start = timezone.make_aware(datetime.combine(today.replace(day=1), time.min), tz)
+    today_start, tomorrow_start = get_local_day_bounds(today)
+    month_start = get_jalali_month_start(today)
 
     active_products_count = Product.objects.filter(is_active=True).count()
     out_of_stock_count = Product.objects.filter(is_active=True, current_stock=0).count()
@@ -324,12 +324,8 @@ def cardex_report(request):
         qs = qs.filter(movement_type=movement_type)
 
     date_from = request.query_params.get('date_from', '').strip()
-    if date_from:
-        qs = qs.filter(created_at__date__gte=date_from)
-
     date_to = request.query_params.get('date_to', '').strip()
-    if date_to:
-        qs = qs.filter(created_at__date__lte=date_to)
+    qs = apply_local_date_range(qs, 'created_at', date_from, date_to)
 
     data = [
         {
@@ -360,12 +356,8 @@ def price_history_report(request):
         qs = qs.filter(product_id=product_id)
 
     date_from = request.query_params.get('date_from', '').strip()
-    if date_from:
-        qs = qs.filter(changed_at__date__gte=date_from)
-
     date_to = request.query_params.get('date_to', '').strip()
-    if date_to:
-        qs = qs.filter(changed_at__date__lte=date_to)
+    qs = apply_local_date_range(qs, 'changed_at', date_from, date_to)
 
     data = [
         {

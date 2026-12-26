@@ -20,6 +20,7 @@ import {
 import { useNotification } from '../context/NotificationContext';
 import LoadingSpinner from '../components/LoadingSpinner';
 import DataTable from '../components/DataTable';
+import JalaliDatePicker from '../components/JalaliDatePicker';
 
 const REPORT_TABS = [
   { key: 'cardex', label: 'کاردکس کالا', icon: History },
@@ -647,19 +648,15 @@ export default function ReportsPage() {
               ))}
             </select>
 
-            <input
-              type="date"
+            <JalaliDatePicker
               value={cardexFrom}
-              onChange={(e) => setCardexFrom(e.target.value)}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
-              dir="ltr"
+              onChange={setCardexFrom}
+              placeholder="از تاریخ (شمسی)"
             />
-            <input
-              type="date"
+            <JalaliDatePicker
               value={cardexTo}
-              onChange={(e) => setCardexTo(e.target.value)}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
-              dir="ltr"
+              onChange={setCardexTo}
+              placeholder="تا تاریخ (شمسی)"
             />
           </div>
 
@@ -689,19 +686,15 @@ export default function ReportsPage() {
                 </option>
               ))}
             </select>
-            <input
-              type="date"
+            <JalaliDatePicker
               value={phFrom}
-              onChange={(e) => setPhFrom(e.target.value)}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
-              dir="ltr"
+              onChange={setPhFrom}
+              placeholder="از تاریخ (شمسی)"
             />
-            <input
-              type="date"
+            <JalaliDatePicker
               value={phTo}
-              onChange={(e) => setPhTo(e.target.value)}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
-              dir="ltr"
+              onChange={setPhTo}
+              placeholder="تا تاریخ (شمسی)"
             />
           </div>
 
@@ -859,19 +852,15 @@ export default function ReportsPage() {
               <option value="">همه بخش‌ها</option>
               <option value="Invoice">Invoice</option>
             </select>
-            <input
-              type="date"
+            <JalaliDatePicker
               value={auditFrom}
-              onChange={(e) => setAuditFrom(e.target.value)}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
-              dir="ltr"
+              onChange={setAuditFrom}
+              placeholder="از تاریخ (شمسی)"
             />
-            <input
-              type="date"
+            <JalaliDatePicker
               value={auditTo}
-              onChange={(e) => setAuditTo(e.target.value)}
-              className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
-              dir="ltr"
+              onChange={setAuditTo}
+              placeholder="تا تاریخ (شمسی)"
             />
           </div>
 

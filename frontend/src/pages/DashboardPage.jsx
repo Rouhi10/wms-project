@@ -31,6 +31,7 @@ import {
   extractApiError,
   formatFaDate,
   formatFaNumber,
+  formatShortFaDate,
   formatToman,
 } from '../utils/formatters';
 
@@ -56,15 +57,6 @@ const PAYMENT_ROWS = [
   { key: 'POS', label: 'کارتخوان', barCls: 'bg-blue-500' },
   { key: 'CREDIT', label: 'نسیه', barCls: 'bg-indigo-500' },
 ];
-
-function formatShortFaDate(isoDate) {
-  try {
-    const d = new Date(`${isoDate}T12:00:00`);
-    return new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric' }).format(d);
-  } catch {
-    return isoDate;
-  }
-}
 
 function SalesPurchaseTrendChart({ items }) {
   const chartData = useMemo(() => {

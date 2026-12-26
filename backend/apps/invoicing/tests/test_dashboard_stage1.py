@@ -1,5 +1,7 @@
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from unittest.mock import patch
+import jdatetime
 import pytest
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -273,10 +275,52 @@ def test_local_timezone_boundary_for_today_and_month(client, setup_data):
     # 1500 * 1.10 = 1650.00 (profit = 500.00)
     assert Decimal(dash['today_sales_total']) == Decimal('1650.00')
     assert Decimal(dash['today_gross_profit']) == Decimal('500.00')
-    # Month includes yesterday only if same calendar month
-    if (today - timedelta(days=1)).month == today.month:
+    # Month includes yesterday only if same Jalali (Shamsi) month
+    today_j = jdatetime.date.fromgregorian(date=today)
+    yesterday_j = jdatetime.date.fromgregorian(date=today - timedelta(days=1))
+    if (yesterday_j.year, yesterday_j.month) == (today_j.year, today_j.month):
         assert Decimal(dash['month_sales_total']) == Decimal('3850.00')
         assert Decimal(dash['month_gross_profit']) == Decimal('1500.00')
     else:
         assert Decimal(dash['month_sales_total']) == Decimal('1650.00')
         assert Decimal(dash['month_gross_profit']) == Decimal('500.00')
+
+
+@pytest.mark.django_db
+def test_jalali_month_boundary_excludes_previous_shamsi_month(client, setup_data):
+    """2026-12-26 is 5 Dey 1405; 2026-12-21 is 30 Azar 1405 (same Gregorian month, prior Jalali month)."""
+    p_normal = setup_data['p_normal']  # cost=1000, tax=10%
+    customer = setup_data['customer']
+    tz = timezone.get_current_timezone()
+
+    # Sale on 30 Azar 1405 (2026-12-21 23:00 Tehran) -> MUST be excluded from Dey 1405!
+    azar_draft = _create_invoice(client, {
+        'doc_type': 'SALE',
+        'payment_method': 'CASH',
+        'party': customer.id,
+        'items': [{'product': p_normal.id, 'quantity': 1, 'unit_price': '2000.00'}],
+    })
+    azar_sale = _finalize(client, azar_draft['id'])
+    Invoice.objects.filter(pk=azar_sale['id']).update(
+        finalized_at=timezone.make_aware(datetime(2026, 12, 21, 23, 0), tz)
+    )
+
+    # Sale on 1 Dey 1405 (2026-12-22 00:15 Tehran) -> MUST be included in Dey 1405!
+    dey_draft = _create_invoice(client, {
+        'doc_type': 'SALE',
+        'payment_method': 'CASH',
+        'party': customer.id,
+        'items': [{'product': p_normal.id, 'quantity': 1, 'unit_price': '1500.00'}],
+    })
+    dey_sale = _finalize(client, dey_draft['id'])
+    Invoice.objects.filter(pk=dey_sale['id']).update(
+        finalized_at=timezone.make_aware(datetime(2026, 12, 22, 0, 15), tz)
+    )
+
+    with patch('apps.invoicing.report_views.timezone.localdate', return_value=date(2026, 12, 26)):
+        dash = client.get('/api/v1/reports/dashboard/').json()
+
+    # Only the 1 Dey sale counts in month sales & profit (1500 * 1.10 = 1650.00, profit = 500.00)
+    assert Decimal(dash['month_sales_total']) == Decimal('1650.00')
+    assert Decimal(dash['month_gross_profit']) == Decimal('500.00')
+    assert Decimal(dash['today_sales_total']) == Decimal('0.00')
