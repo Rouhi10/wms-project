@@ -4,7 +4,8 @@ import { Search, Plus, Pencil, Trash2, Eye, FileText, RotateCcw, Ban } from 'luc
 import { invoicesApi } from '../services/invoicesApi';
 import { extractApiError, formatFaDate, formatToman } from '../utils/formatters';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
-import Toast from '../components/Toast';
+import LoadingSpinner from '../components/LoadingSpinner';
+import { useNotification } from '../context/NotificationContext';
 
 const DOC_TABS = [
   { key: '', label: 'همه' },
@@ -52,11 +53,13 @@ export default function InvoicesPage() {
   const [deleting, setDeleting] = useState(false);
   const [cancelTarget, setCancelTarget] = useState(null);
   const [canceling, setCanceling] = useState(false);
-  const [toast, setToast] = useState(null);
+  const notify = useNotification();
 
   const showMessage = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 4000);
+    if (type === 'error') notify.error(message);
+    else if (type === 'warning') notify.warning(message);
+    else if (type === 'info') notify.info(message);
+    else notify.success(message);
   };
 
   useEffect(() => {
@@ -145,12 +148,9 @@ export default function InvoicesPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">فهرست فاکتورها و اسناد</h2>
-          <p className="text-sm text-slate-500 mt-1">
-            مشاهده، پیگیری و صدور فاکتورهای فروش و خرید
-          </p>
-        </div>
+        <p className="text-sm text-slate-500">
+          مشاهده، پیگیری و صدور فاکتورهای فروش و خرید
+        </p>
         <button
           onClick={() => navigate('/invoices/new')}
           className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-xl transition-colors"
@@ -249,8 +249,8 @@ export default function InvoicesPage() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan="8" className="py-10 text-center text-slate-400">
-                    در حال بارگذاری...
+                  <td colSpan="8" className="p-0">
+                    <LoadingSpinner variant="section" label="در حال دریافت فاکتورها..." />
                   </td>
                 </tr>
               ) : invoices.length === 0 ? (
@@ -387,8 +387,6 @@ export default function InvoicesPage() {
         confirmText="تأیید و ابطال فاکتور"
         description="با ابطال این فاکتور، موجودی کالاها و مانده حساب طرف حساب برگردانده می‌شود. اگر برای این فاکتور مرجوعی ثبت شده باشد، ابطال مجاز نیست."
       />
-
-      <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

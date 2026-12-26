@@ -5,7 +5,8 @@ import { catalogApi } from '../services/catalogApi';
 import { extractApiError, formatFaNumber, formatToman } from '../utils/formatters';
 import ProductModal from '../components/ProductModal';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
-import Toast from '../components/Toast';
+import LoadingSpinner from '../components/LoadingSpinner';
+import { useNotification } from '../context/NotificationContext';
 
 export default function ProductsPage() {
   const navigate = useNavigate();
@@ -26,12 +27,14 @@ export default function ProductsPage() {
   const [editingProduct, setEditingProduct] = useState(null);
   const [deleteProductTarget, setDeleteProductTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
-  const [toast, setToast] = useState(null);
   const [loading, setLoading] = useState(true);
+  const notify = useNotification();
 
   const showMessage = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 4000);
+    if (type === 'error') notify.error(message);
+    else if (type === 'warning') notify.warning(message);
+    else if (type === 'info') notify.info(message);
+    else notify.success(message);
   };
 
   const loadMetadata = async () => {
@@ -171,12 +174,9 @@ export default function ProductsPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">کاتالوگ کالاها</h2>
-          <p className="text-sm text-slate-500 mt-1">
-            مدیریت کالاها، قیمت‌گذاری، قفسه ثابت و هشدار موجودی
-          </p>
-        </div>
+        <p className="text-sm text-slate-500">
+          مدیریت کالاها، قیمت‌گذاری، قفسه ثابت و هشدار موجودی
+        </p>
         <button
           onClick={() => {
             setEditingProduct(null);
@@ -293,8 +293,8 @@ export default function ProductsPage() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan="7" className="py-10 text-center text-slate-400">
-                    در حال بارگذاری...
+                  <td colSpan="7" className="p-0">
+                    <LoadingSpinner variant="section" label="در حال دریافت کالاها..." />
                   </td>
                 </tr>
               ) : sortedProducts.length === 0 ? (
@@ -411,8 +411,6 @@ export default function ProductsPage() {
         itemName={deleteProductTarget?.name || ''}
         description="با حذف این کالا، برای حفظ سوابق فاکتورها به صورت غیرفعال درمی‌آید و از فهرست کالاهای فعال پنهان می‌شود. در صورت نیاز می‌توانید بعداً با فعال کردن گزینه «نمایش کالاهای غیرفعال» آن را بازیابی کنید."
       />
-
-      <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

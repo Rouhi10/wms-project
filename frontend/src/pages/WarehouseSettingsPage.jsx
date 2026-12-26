@@ -16,18 +16,21 @@ import {
 import { catalogApi } from '../services/catalogApi';
 import { extractApiError, formatFaNumber } from '../utils/formatters';
 import { validateAsciiCode, validateEntityName } from '../utils/validators';
-import Toast from '../components/Toast';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
+import LoadingSpinner from '../components/LoadingSpinner';
+import { useNotification } from '../context/NotificationContext';
 
 export default function WarehouseSettingsPage() {
   const [activeTab, setActiveTab] = useState('warehouses');
-  const [toast, setToast] = useState(null);
+  const notify = useNotification();
 
   // Warehouses & Shelves state
   const [warehouses, setWarehouses] = useState([]);
   const [includeInactiveWh, setIncludeInactiveWh] = useState(false);
   const [selectedWarehouse, setSelectedWarehouse] = useState(null);
   const [shelves, setShelves] = useState([]);
+  const [loadingWarehouses, setLoadingWarehouses] = useState(true);
+  const [loadingShelves, setLoadingShelves] = useState(false);
 
   const [showWhForm, setShowWhForm] = useState(false);
   const [editingWh, setEditingWh] = useState(null);
@@ -44,6 +47,8 @@ export default function WarehouseSettingsPage() {
 
   // Categories state
   const [categories, setCategories] = useState([]);
+  const [categoriesLoaded, setCategoriesLoaded] = useState(false);
+  const [loadingCategories, setLoadingCategories] = useState(false);
   const [collapsedIds, setCollapsedIds] = useState(new Set());
   const [showCatForm, setShowCatForm] = useState(false);
   const [editingCat, setEditingCat] = useState(null);
@@ -53,11 +58,14 @@ export default function WarehouseSettingsPage() {
   const [catError, setCatError] = useState('');
 
   const showMessage = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 4000);
+    if (type === 'error') notify.error(message);
+    else if (type === 'warning') notify.warning(message);
+    else if (type === 'info') notify.info(message);
+    else notify.success(message);
   };
 
   const loadWarehouses = async (showInactive = includeInactiveWh) => {
+    setLoadingWarehouses(true);
     try {
       const data = await catalogApi.getWarehouses(showInactive);
       setWarehouses(data);
@@ -69,6 +77,8 @@ export default function WarehouseSettingsPage() {
       }
     } catch (err) {
       showMessage(extractApiError(err, 'خطا در دریافت لیست انبارها'), 'error');
+    } finally {
+      setLoadingWarehouses(false);
     }
   };
 
@@ -77,34 +87,47 @@ export default function WarehouseSettingsPage() {
       setShelves([]);
       return;
     }
+    setLoadingShelves(true);
     try {
       const data = await catalogApi.getShelves(warehouseId);
       setShelves(data);
     } catch (err) {
       showMessage(extractApiError(err, 'خطا در دریافت قفسه‌ها'), 'error');
+    } finally {
+      setLoadingShelves(false);
     }
   };
 
   const loadCategories = async () => {
+    setLoadingCategories(true);
     try {
       const data = await catalogApi.getCategories();
       setCategories(data);
+      setCategoriesLoaded(true);
     } catch (err) {
       showMessage(extractApiError(err, 'خطا در دریافت دسته‌بندی‌ها'), 'error');
+    } finally {
+      setLoadingCategories(false);
     }
   };
 
   useEffect(() => {
-    loadWarehouses(includeInactiveWh);
-  }, [includeInactiveWh]);
+    if (activeTab === 'warehouses') {
+      loadWarehouses(includeInactiveWh);
+    }
+  }, [activeTab, includeInactiveWh]);
 
   useEffect(() => {
-    loadShelves(selectedWarehouse?.id);
-  }, [selectedWarehouse?.id]);
+    if (activeTab === 'warehouses') {
+      loadShelves(selectedWarehouse?.id);
+    }
+  }, [activeTab, selectedWarehouse?.id]);
 
   useEffect(() => {
-    loadCategories();
-  }, []);
+    if (activeTab === 'categories' && !categoriesLoaded) {
+      loadCategories();
+    }
+  }, [activeTab, categoriesLoaded]);
 
   // Handlers: Warehouse
   const openNewWarehouseForm = () => {
@@ -388,14 +411,9 @@ export default function WarehouseSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">انبارها و دسته‌بندی‌ها</h2>
-          <p className="text-sm text-slate-500 mt-1">
-            مدیریت انبارها، قفسه‌های نگهداری و ساختار دسته‌بندی کالاها
-          </p>
-        </div>
-      </div>
+      <p className="text-sm text-slate-500">
+        مدیریت انبارها، قفسه‌های نگهداری و ساختار دسته‌بندی کالاها
+      </p>
 
       {/* Tabs */}
       <div className="flex gap-2 border-b border-slate-200">
@@ -499,7 +517,9 @@ export default function WarehouseSettingsPage() {
             )}
 
             <div className="space-y-2.5">
-              {warehouses.length === 0 ? (
+              {loadingWarehouses ? (
+                <LoadingSpinner variant="section" label="در حال دریافت انبارها..." />
+              ) : warehouses.length === 0 ? (
                 <div className="text-sm text-slate-400 py-10 text-center border border-dashed border-slate-200 rounded-xl">
                   هیچ انباری ثبت نشده است.
                 </div>
@@ -641,7 +661,11 @@ export default function WarehouseSettingsPage() {
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                  {shelves.length === 0 ? (
+                  {loadingShelves ? (
+                    <div className="col-span-2">
+                      <LoadingSpinner variant="section" label="در حال دریافت قفسه‌ها..." />
+                    </div>
+                  ) : shelves.length === 0 ? (
                     <p className="col-span-2 text-sm text-slate-400 py-8 text-center">
                       قفسه‌ای برای این انبار ثبت نشده است.
                     </p>
@@ -827,7 +851,9 @@ export default function WarehouseSettingsPage() {
           )}
 
           <div className="p-4 bg-slate-50/50 space-y-3">
-            {rootCategories.length === 0 ? (
+            {loadingCategories ? (
+              <LoadingSpinner variant="section" label="در حال دریافت دسته‌بندی‌ها..." />
+            ) : rootCategories.length === 0 ? (
               <p className="text-sm text-slate-400 py-10 text-center">
                 هنوز دسته‌بندی‌ای ثبت نشده است.
               </p>
@@ -862,8 +888,6 @@ export default function WarehouseSettingsPage() {
             : 'این قفسه به صورت کامل حذف خواهد شد. در صورتی که کالایی در این قفسه ثبت شده باشد، امکان حذف آن وجود نخواهد داشت.'
         }
       />
-
-      <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

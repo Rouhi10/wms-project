@@ -17,7 +17,8 @@ import {
   formatFaNumber,
   formatToman,
 } from '../utils/formatters';
-import Toast from '../components/Toast';
+import { useNotification } from '../context/NotificationContext';
+import LoadingSpinner from '../components/LoadingSpinner';
 
 const REPORT_TABS = [
   { key: 'cardex', label: 'کاردکس کالا', icon: History },
@@ -160,7 +161,7 @@ export default function ReportsPage() {
   const [activeTab, setActiveTab] = useState(
     REPORT_TABS.some((t) => t.key === initialTab) ? initialTab : 'cardex'
   );
-  const [toast, setToast] = useState(null);
+  const notify = useNotification();
 
   // Shared metadata
   const [products, setProducts] = useState([]);
@@ -173,12 +174,14 @@ export default function ReportsPage() {
   const [cardexFrom, setCardexFrom] = useState('');
   const [cardexTo, setCardexTo] = useState('');
   const [cardexRows, setCardexRows] = useState([]);
+  const [loadingCardex, setLoadingCardex] = useState(false);
 
   // Tab 2: Price History
   const [phProduct, setPhProduct] = useState('');
   const [phFrom, setPhFrom] = useState('');
   const [phTo, setPhTo] = useState('');
   const [phRows, setPhRows] = useState([]);
+  const [loadingPh, setLoadingPh] = useState(false);
 
   // Tab 3: Party Balances & Low Stock
   const [balanceType, setBalanceType] = useState('all');
@@ -191,6 +194,8 @@ export default function ReportsPage() {
   const [lsCategory, setLsCategory] = useState('');
   const [lsStockStatus, setLsStockStatus] = useState(searchParams.get('stock_status') || 'all');
   const [lowStockRows, setLowStockRows] = useState([]);
+  const [loadingBalances, setLoadingBalances] = useState(false);
+  const [loadingLowStock, setLoadingLowStock] = useState(false);
 
   // Tab 4: Audit Log
   const [auditAction, setAuditAction] = useState('');
@@ -199,11 +204,14 @@ export default function ReportsPage() {
   const [auditFrom, setAuditFrom] = useState('');
   const [auditTo, setAuditTo] = useState('');
   const [auditRows, setAuditRows] = useState([]);
+  const [loadingAudit, setLoadingAudit] = useState(false);
   const [selectedAudit, setSelectedAudit] = useState(null);
 
   const showMessage = (message, type = 'error') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 4000);
+    if (type === 'error') notify.error(message);
+    else if (type === 'warning') notify.warning(message);
+    else if (type === 'info') notify.info(message);
+    else notify.success(message);
   };
 
   useEffect(() => {
@@ -240,6 +248,7 @@ export default function ReportsPage() {
 
   useEffect(() => {
     if (activeTab !== 'cardex') return;
+    setLoadingCardex(true);
     reportsApi
       .getCardex({
         product: cardexProduct,
@@ -248,11 +257,13 @@ export default function ReportsPage() {
         date_to: cardexTo,
       })
       .then(setCardexRows)
-      .catch((err) => showMessage(extractApiError(err, 'خطا در دریافت کاردکس کالا')));
+      .catch((err) => showMessage(extractApiError(err, 'خطا در دریافت کاردکس کالا')))
+      .finally(() => setLoadingCardex(false));
   }, [activeTab, cardexProduct, cardexType, cardexFrom, cardexTo]);
 
   useEffect(() => {
     if (activeTab !== 'price-history') return;
+    setLoadingPh(true);
     reportsApi
       .getPriceHistory({
         product: phProduct,
@@ -260,15 +271,19 @@ export default function ReportsPage() {
         date_to: phTo,
       })
       .then(setPhRows)
-      .catch((err) => showMessage(extractApiError(err, 'خطا در دریافت تاریخچه قیمت')));
+      .catch((err) => showMessage(extractApiError(err, 'خطا در دریافت تاریخچه قیمت')))
+      .finally(() => setLoadingPh(false));
   }, [activeTab, phProduct, phFrom, phTo]);
 
   useEffect(() => {
     if (activeTab !== 'balances') return;
+    setLoadingBalances(true);
+    setLoadingLowStock(true);
     reportsApi
       .getPartyBalances({ balance_type: balanceType })
       .then(setBalancesData)
-      .catch((err) => showMessage(extractApiError(err, 'خطا در دریافت تراز اشخاص')));
+      .catch((err) => showMessage(extractApiError(err, 'خطا در دریافت تراز اشخاص')))
+      .finally(() => setLoadingBalances(false));
 
     reportsApi
       .getLowStock({
@@ -277,12 +292,14 @@ export default function ReportsPage() {
         stock_status: lsStockStatus,
       })
       .then(setLowStockRows)
-      .catch((err) => showMessage(extractApiError(err, 'خطا در دریافت هشدارهای موجودی')));
+      .catch((err) => showMessage(extractApiError(err, 'خطا در دریافت هشدارهای موجودی')))
+      .finally(() => setLoadingLowStock(false));
   }, [activeTab, balanceType, lsWarehouse, lsCategory, lsStockStatus]);
 
   useEffect(() => {
     if (activeTab !== 'audit') return;
     const timer = setTimeout(() => {
+      setLoadingAudit(true);
       reportsApi
         .getAuditLogs({
           action_type: auditAction,
@@ -292,7 +309,8 @@ export default function ReportsPage() {
           date_to: auditTo,
         })
         .then(setAuditRows)
-        .catch((err) => showMessage(extractApiError(err, 'خطا در دریافت لاگ ممیزی')));
+        .catch((err) => showMessage(extractApiError(err, 'خطا در دریافت لاگ ممیزی')))
+        .finally(() => setLoadingAudit(false));
     }, 200);
     return () => clearTimeout(timer);
   }, [activeTab, auditAction, auditModel, auditSearch, auditFrom, auditTo]);
@@ -304,12 +322,9 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">گزارش‌ها، کاردکس و لاگ ممیزی</h2>
-        <p className="text-sm text-slate-500 mt-1">
-          پایش گردش کالا، نوسانات قیمت، تراز مالی طرفین حساب و سوابق تغییرات سیستم
-        </p>
-      </div>
+      <p className="text-sm text-slate-500">
+        پایش گردش کالا، نوسانات قیمت، تراز مالی طرفین حساب و سوابق تغییرات سیستم
+      </p>
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-slate-200">
@@ -393,7 +408,13 @@ export default function ReportsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {cardexRows.length === 0 ? (
+                  {loadingCardex ? (
+                    <tr>
+                      <td colSpan="6" className="p-0">
+                        <LoadingSpinner variant="section" label="در حال دریافت کاردکس..." />
+                      </td>
+                    </tr>
+                  ) : cardexRows.length === 0 ? (
                     <tr>
                       <td colSpan="6" className="py-10 text-center text-slate-400">
                         گردشی یافت نشد.
@@ -482,7 +503,11 @@ export default function ReportsPage() {
             <h3 className="font-semibold text-sm text-slate-800 mb-3">
               نمودار روند تغییرات قیمت خرید و فروش
             </h3>
-            <PriceLineChart items={phRows} />
+            {loadingPh ? (
+              <LoadingSpinner variant="section" label="در حال دریافت تاریخچه قیمت..." />
+            ) : (
+              <PriceLineChart items={phRows} />
+            )}
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -498,7 +523,13 @@ export default function ReportsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {phRows.length === 0 ? (
+                  {loadingPh ? (
+                    <tr>
+                      <td colSpan="5" className="p-0">
+                        <LoadingSpinner variant="section" label="در حال دریافت تاریخچه قیمت..." />
+                      </td>
+                    </tr>
+                  ) : phRows.length === 0 ? (
                     <tr>
                       <td colSpan="5" className="py-10 text-center text-slate-400">
                         تغییر قیمتی ثبت نشده است.
@@ -587,7 +618,13 @@ export default function ReportsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {balancesData.parties.map((p) => {
+                  {loadingBalances ? (
+                    <tr>
+                      <td colSpan="3" className="p-0">
+                        <LoadingSpinner variant="section" label="در حال دریافت تراز اشخاص..." />
+                      </td>
+                    </tr>
+                  ) : balancesData.parties.map((p) => {
                     const num = Number(p.balance);
                     return (
                       <tr key={p.id} className="hover:bg-slate-50">
@@ -682,7 +719,13 @@ export default function ReportsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {lowStockRows.length === 0 ? (
+                  {loadingLowStock ? (
+                    <tr>
+                      <td colSpan="4" className="p-0">
+                        <LoadingSpinner variant="section" label="در حال دریافت هشدارهای موجودی..." />
+                      </td>
+                    </tr>
+                  ) : lowStockRows.length === 0 ? (
                     <tr>
                       <td colSpan="4" className="py-8 text-center text-slate-400">
                         کالایی زیر حد هشدار وجود ندارد.
@@ -789,7 +832,13 @@ export default function ReportsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {auditRows.length === 0 ? (
+                  {loadingAudit ? (
+                    <tr>
+                      <td colSpan="5" className="p-0">
+                        <LoadingSpinner variant="section" label="در حال دریافت لاگ ممیزی..." />
+                      </td>
+                    </tr>
+                  ) : auditRows.length === 0 ? (
                     <tr>
                       <td colSpan="5" className="py-10 text-center text-slate-400">
                         رکورد ممیزی یافت نشد.
@@ -882,8 +931,6 @@ export default function ReportsPage() {
           </div>
         </div>
       )}
-
-      <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }
