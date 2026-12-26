@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, Plus, Pencil, Trash2, Eye, FileText, RotateCcw, Ban } from 'lucide-react';
 import { invoicesApi } from '../services/invoicesApi';
 import { extractApiError, formatFaDate, formatToman } from '../utils/formatters';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
-import Toast from '../components/Toast';
+import DataTable from '../components/DataTable';
+import JalaliDatePicker from '../components/JalaliDatePicker';
+import { useNotification } from '../context/NotificationContext';
 
 const DOC_TABS = [
   { key: '', label: 'همه' },
@@ -32,10 +34,16 @@ const PAYMENT_LABELS = {
   CREDIT: 'نسیه',
 };
 
+const VALID_STATUSES = new Set(['', 'DRAFT', 'FINAL', 'CANCELED']);
+
 export default function InvoicesPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialStatus = searchParams.get('status') || '';
   const [docTypeTab, setDocTypeTab] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState(
+    VALID_STATUSES.has(initialStatus) ? initialStatus : ''
+  );
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [search, setSearch] = useState('');
@@ -46,11 +54,31 @@ export default function InvoicesPage() {
   const [deleting, setDeleting] = useState(false);
   const [cancelTarget, setCancelTarget] = useState(null);
   const [canceling, setCanceling] = useState(false);
-  const [toast, setToast] = useState(null);
+  const notify = useNotification();
 
   const showMessage = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 4000);
+    if (type === 'error') notify.error(message);
+    else if (type === 'warning') notify.warning(message);
+    else if (type === 'info') notify.info(message);
+    else notify.success(message);
+  };
+
+  useEffect(() => {
+    const urlStatus = searchParams.get('status') || '';
+    if (VALID_STATUSES.has(urlStatus) && urlStatus !== statusFilter) {
+      setStatusFilter(urlStatus);
+    }
+  }, [searchParams]);
+
+  const handleStatusChange = (value) => {
+    setStatusFilter(value);
+    const next = new URLSearchParams(searchParams);
+    if (value) {
+      next.set('status', value);
+    } else {
+      next.delete('status');
+    }
+    setSearchParams(next, { replace: true });
   };
 
   const loadInvoices = async () => {
@@ -118,15 +146,136 @@ export default function InvoicesPage() {
     }
   };
 
+  const columns = [
+    {
+      key: 'invoice_number',
+      label: 'شماره فاکتور',
+      className: 'font-mono text-xs font-semibold text-slate-800 whitespace-nowrap',
+      render: (inv) => <span dir="ltr">{inv.invoice_number}</span>,
+    },
+    {
+      key: 'doc_type',
+      label: 'نوع سند',
+      render: (inv) => {
+        const docBadge = DOC_BADGES[inv.doc_type] || {
+          label: inv.doc_type,
+          cls: 'bg-slate-100 text-slate-700',
+        };
+        return (
+          <span
+            className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium border whitespace-nowrap ${docBadge.cls}`}
+          >
+            {docBadge.label}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'party_name',
+      label: 'طرف حساب',
+      className: 'text-slate-800',
+      render: (inv) =>
+        inv.party_name || <span className="text-slate-500 text-xs">مشتری مهمان</span>,
+    },
+    {
+      key: 'created_at',
+      label: 'تاریخ ثبت',
+      className: 'text-xs text-slate-600 whitespace-nowrap',
+      render: (inv) => formatFaDate(inv.created_at),
+    },
+    {
+      key: 'payment_method',
+      label: 'روش پرداخت',
+      className: 'text-xs text-slate-700 whitespace-nowrap',
+      render: (inv) => PAYMENT_LABELS[inv.payment_method] || inv.payment_method,
+    },
+    {
+      key: 'net_payable',
+      label: 'مبلغ قابل پرداخت',
+      className: 'font-semibold text-slate-900 whitespace-nowrap',
+      render: (inv) => formatToman(inv.net_payable),
+    },
+    {
+      key: 'status',
+      label: 'وضعیت',
+      render: (inv) => {
+        const statusBadge = STATUS_BADGES[inv.status] || {
+          label: inv.status,
+          cls: 'bg-slate-100 text-slate-700',
+        };
+        return (
+          <span
+            className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium border whitespace-nowrap ${statusBadge.cls}`}
+          >
+            {statusBadge.label}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'actions',
+      label: 'عملیات',
+      align: 'center',
+      render: (inv) => (
+        <div className="flex items-center justify-center gap-1">
+          {inv.status === 'DRAFT' ? (
+            <>
+              <button
+                onClick={() => navigate(`/invoices/${inv.id}`)}
+                className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 rounded-lg transition-colors whitespace-nowrap"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>ادامه ویرایش</span>
+              </button>
+              <button
+                onClick={() => setDeleteTarget(inv)}
+                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                title="حذف پیش‌نویس"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={() => navigate(`/invoices/${inv.id}`)}
+                className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>مشاهده / چاپ</span>
+              </button>
+              {inv.status === 'FINAL' &&
+                (inv.doc_type === 'SALE' || inv.doc_type === 'PURCHASE') && (
+                  <>
+                    <button
+                      onClick={() => navigate(`/returns?invoice=${inv.invoice_number}`)}
+                      className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                      title="ثبت مرجوعی"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => setCancelTarget(inv)}
+                      className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                      title="ابطال فاکتور"
+                    >
+                      <Ban className="w-4 h-4" />
+                    </button>
+                  </>
+                )}
+            </>
+          )}
+        </div>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">فهرست فاکتورها و اسناد</h2>
-          <p className="text-sm text-slate-500 mt-1">
-            مشاهده، پیگیری و صدور فاکتورهای فروش و خرید
-          </p>
-        </div>
+        <p className="text-sm text-slate-500">
+          مشاهده، پیگیری و صدور فاکتورهای فروش و خرید
+        </p>
         <button
           onClick={() => navigate('/invoices/new')}
           className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-xl transition-colors"
@@ -173,7 +322,7 @@ export default function InvoicesPage() {
           <label className="block text-xs font-medium text-slate-600 mb-1">وضعیت</label>
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => handleStatusChange(e.target.value)}
             className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
           >
             <option value="">همه وضعیت‌ها</option>
@@ -185,163 +334,32 @@ export default function InvoicesPage() {
 
         <div className="md:col-span-3">
           <label className="block text-xs font-medium text-slate-600 mb-1">از تاریخ</label>
-          <input
-            type="date"
+          <JalaliDatePicker
             value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-            dir="ltr"
+            onChange={setDateFrom}
+            placeholder="از تاریخ (شمسی)"
           />
         </div>
 
         <div className="md:col-span-3">
           <label className="block text-xs font-medium text-slate-600 mb-1">تا تاریخ</label>
-          <input
-            type="date"
+          <JalaliDatePicker
             value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-            dir="ltr"
+            onChange={setDateTo}
+            placeholder="تا تاریخ (شمسی)"
           />
         </div>
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-right">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs">
-              <tr>
-                <th className="py-3.5 px-4 font-semibold">شماره فاکتور</th>
-                <th className="py-3.5 px-4 font-semibold">نوع سند</th>
-                <th className="py-3.5 px-4 font-semibold">طرف حساب</th>
-                <th className="py-3.5 px-4 font-semibold">تاریخ ثبت</th>
-                <th className="py-3.5 px-4 font-semibold">روش پرداخت</th>
-                <th className="py-3.5 px-4 font-semibold">مبلغ قابل پرداخت</th>
-                <th className="py-3.5 px-4 font-semibold">وضعیت</th>
-                <th className="py-3.5 px-4 font-semibold text-center">عملیات</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan="8" className="py-10 text-center text-slate-400">
-                    در حال بارگذاری...
-                  </td>
-                </tr>
-              ) : invoices.length === 0 ? (
-                <tr>
-                  <td colSpan="8" className="py-10 text-center text-slate-400">
-                    <div className="flex flex-col items-center gap-2">
-                      <FileText className="w-8 h-8 text-slate-300" />
-                      <span>فاکتوری با این مشخصات یافت نشد.</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                invoices.map((inv) => {
-                  const docBadge = DOC_BADGES[inv.doc_type] || {
-                    label: inv.doc_type,
-                    cls: 'bg-slate-100 text-slate-700',
-                  };
-                  const statusBadge = STATUS_BADGES[inv.status] || {
-                    label: inv.status,
-                    cls: 'bg-slate-100 text-slate-700',
-                  };
-                  return (
-                    <tr key={inv.id} className="hover:bg-slate-50 transition-colors">
-                      <td className="py-3.5 px-4 font-mono text-xs font-semibold text-slate-800" dir="ltr">
-                        {inv.invoice_number}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium border ${docBadge.cls}`}
-                        >
-                          {docBadge.label}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-800">
-                        {inv.party_name || (
-                          <span className="text-slate-500 text-xs">مشتری مهمان</span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-slate-600">
-                        {formatFaDate(inv.created_at)}
-                      </td>
-                      <td className="py-3.5 px-4 text-xs text-slate-700">
-                        {PAYMENT_LABELS[inv.payment_method] || inv.payment_method}
-                      </td>
-                      <td className="py-3.5 px-4 font-semibold text-slate-900">
-                        {formatToman(inv.net_payable)}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium border ${statusBadge.cls}`}
-                        >
-                          {statusBadge.label}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center justify-center gap-1">
-                          {inv.status === 'DRAFT' ? (
-                            <>
-                              <button
-                                onClick={() => navigate(`/invoices/${inv.id}`)}
-                                className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                                <span>ادامه ویرایش</span>
-                              </button>
-                              <button
-                                onClick={() => setDeleteTarget(inv)}
-                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                                title="حذف پیش‌نویس"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button
-                                onClick={() => navigate(`/invoices/${inv.id}`)}
-                                className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                                <span>مشاهده / چاپ</span>
-                              </button>
-                              {inv.status === 'FINAL' &&
-                                (inv.doc_type === 'SALE' || inv.doc_type === 'PURCHASE') && (
-                                  <>
-                                    <button
-                                      onClick={() =>
-                                        navigate(`/returns?invoice=${inv.invoice_number}`)
-                                      }
-                                      className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
-                                      title="ثبت مرجوعی"
-                                    >
-                                      <RotateCcw className="w-4 h-4" />
-                                    </button>
-                                    <button
-                                      onClick={() => setCancelTarget(inv)}
-                                      className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                                      title="ابطال فاکتور"
-                                    >
-                                      <Ban className="w-4 h-4" />
-                                    </button>
-                                  </>
-                                )}
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <DataTable
+        columns={columns}
+        data={invoices}
+        loading={loading}
+        loadingLabel="در حال دریافت فاکتورها..."
+        emptyMessage="فاکتوری با این مشخصات یافت نشد."
+        emptyIcon={<FileText className="w-8 h-8 text-slate-300" />}
+      />
 
       <ConfirmDeleteModal
         isOpen={Boolean(deleteTarget)}
@@ -363,8 +381,6 @@ export default function InvoicesPage() {
         confirmText="تأیید و ابطال فاکتور"
         description="با ابطال این فاکتور، موجودی کالاها و مانده حساب طرف حساب برگردانده می‌شود. اگر برای این فاکتور مرجوعی ثبت شده باشد، ابطال مجاز نیست."
       />
-
-      <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

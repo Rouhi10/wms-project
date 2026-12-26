@@ -18,7 +18,8 @@ import { invoicesApi } from '../services/invoicesApi';
 import { extractApiError, formatFaNumber, formatToman } from '../utils/formatters';
 import SplitPrintModal from '../components/SplitPrintModal';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
-import Toast from '../components/Toast';
+import LoadingSpinner from '../components/LoadingSpinner';
+import { useNotification } from '../context/NotificationContext';
 
 const emptyRow = () => ({
   key: `${Date.now()}-${Math.random()}`,
@@ -54,11 +55,13 @@ export default function InvoiceBuilderPage() {
   const [conflictError, setConflictError] = useState(null);
   const [formError, setFormError] = useState('');
   const [printOpen, setPrintOpen] = useState(false);
-  const [toast, setToast] = useState(null);
+  const notify = useNotification();
 
   const showMessage = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 4000);
+    if (type === 'error') notify.error(message);
+    else if (type === 'warning') notify.warning(message);
+    else if (type === 'info') notify.info(message);
+    else notify.success(message);
   };
 
   useEffect(() => {
@@ -389,8 +392,8 @@ export default function InvoiceBuilderPage() {
 
   if (loading) {
     return (
-      <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-slate-400 text-sm">
-        در حال بارگذاری اطلاعات فاکتور...
+      <div className="bg-white border border-slate-200 rounded-xl">
+        <LoadingSpinner variant="page" label="در حال بارگذاری اطلاعات فاکتور..." />
       </div>
     );
   }
@@ -853,8 +856,6 @@ export default function InvoiceBuilderPage() {
         confirmText="تأیید و ابطال فاکتور"
         description="با ابطال این فاکتور، وضعیت آن به «باطل» تغییر می‌یابد، موجودی کالاها و مانده حساب طرف حساب (در صورت نسیه بودن) برگردانده می‌شود و سند در کاردکس ثبت خواهد شد. در صورتی که برای این فاکتور مرجوعی ثبت شده باشد، ابطال امکان‌پذیر نیست."
       />
-
-      <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

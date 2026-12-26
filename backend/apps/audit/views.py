@@ -1,6 +1,7 @@
 from django.db.models import Q
 from rest_framework import serializers, viewsets
 
+from apps.invoicing.date_utils import apply_local_date_range
 from .models import AuditLog
 
 
@@ -37,12 +38,8 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
             qs = qs.filter(target_model=target_model)
 
         date_from = self.request.query_params.get('date_from', '').strip()
-        if date_from:
-            qs = qs.filter(timestamp__date__gte=date_from)
-
         date_to = self.request.query_params.get('date_to', '').strip()
-        if date_to:
-            qs = qs.filter(timestamp__date__lte=date_to)
+        qs = apply_local_date_range(qs, 'timestamp', date_from, date_to)
 
         search = self.request.query_params.get('search', '').strip()
         if search:

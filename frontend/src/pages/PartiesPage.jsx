@@ -13,7 +13,8 @@ import { partiesApi } from '../services/partiesApi';
 import { extractApiError, formatToman } from '../utils/formatters';
 import PartyModal from '../components/PartyModal';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
-import Toast from '../components/Toast';
+import DataTable from '../components/DataTable';
+import { useNotification } from '../context/NotificationContext';
 
 const PARTY_TABS = [
   { key: 'SUPPLIER', label: 'تأمین‌کنندگان', icon: Truck },
@@ -32,11 +33,13 @@ export default function PartiesPage() {
   const [editingParty, setEditingParty] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
-  const [toast, setToast] = useState(null);
+  const notify = useNotification();
 
   const showMessage = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 4000);
+    if (type === 'error') notify.error(message);
+    else if (type === 'warning') notify.warning(message);
+    else if (type === 'info') notify.info(message);
+    else notify.success(message);
   };
 
   const loadParties = async () => {
@@ -112,15 +115,104 @@ export default function PartiesPage() {
 
   const isCorporateTab = activeTab === 'CORPORATE';
 
+  const columns = [
+    {
+      key: 'name',
+      label: 'نام',
+      render: (p) => (
+        <>
+          <div className="font-medium text-slate-900">{p.name}</div>
+          {p.description && activeTab === 'SUPPLIER' && (
+            <div className="text-xs text-slate-500 mt-0.5 truncate max-w-xs">
+              {p.description}
+            </div>
+          )}
+        </>
+      ),
+    },
+    ...(isCorporateTab
+      ? [
+          {
+            key: 'company_name',
+            label: 'نام شرکت',
+            className: 'text-slate-800 font-medium',
+          },
+          {
+            key: 'contact_person',
+            label: 'نماینده رابط',
+            className: 'text-slate-700',
+          },
+        ]
+      : []),
+    {
+      key: 'phone',
+      label: 'شماره تماس',
+      className: 'font-mono text-xs text-slate-700',
+      render: (p) => <span dir="ltr">{p.phone || '—'}</span>,
+    },
+    {
+      key: 'balance',
+      label: 'مانده حساب',
+      render: (p) => renderBalanceBadge(p.balance),
+    },
+    {
+      key: 'is_active',
+      label: 'وضعیت',
+      render: (p) => (
+        <span
+          className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${
+            p.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+          }`}
+        >
+          {p.is_active ? 'فعال' : 'غیرفعال'}
+        </span>
+      ),
+    },
+    {
+      key: 'actions',
+      label: 'عملیات',
+      align: 'center',
+      render: (p) => (
+        <div className="flex items-center justify-center gap-1">
+          <button
+            onClick={() => {
+              setEditingParty(p);
+              setModalOpen(true);
+            }}
+            className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+            title="ویرایش"
+          >
+            <Pencil className="w-4 h-4" />
+          </button>
+          {p.is_active ? (
+            <button
+              onClick={() => setDeleteTarget(p)}
+              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+              title="غیرفعال‌سازی"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          ) : (
+            <button
+              onClick={() => handleActivate(p)}
+              className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors"
+              title="فعال‌سازی"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>فعال‌سازی</span>
+            </button>
+          )}
+        </div>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">مدیریت طرفین حساب</h2>
-          <p className="text-sm text-slate-500 mt-1">
-            مدیریت تأمین‌کنندگان، مشتریان حقیقی، مشتریان حقوقی و وضعیت مانده حساب
-          </p>
-        </div>
+        <p className="text-sm text-slate-500">
+          مدیریت تأمین‌کنندگان، مشتریان حقیقی، مشتریان حقوقی و وضعیت مانده حساب
+        </p>
         <button
           onClick={() => {
             setEditingParty(null);
@@ -180,116 +272,13 @@ export default function PartiesPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-right">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs">
-              <tr>
-                <th className="py-3.5 px-4 font-semibold">نام</th>
-                {isCorporateTab && (
-                  <>
-                    <th className="py-3.5 px-4 font-semibold">نام شرکت</th>
-                    <th className="py-3.5 px-4 font-semibold">نماینده رابط</th>
-                  </>
-                )}
-                <th className="py-3.5 px-4 font-semibold">شماره تماس</th>
-                <th className="py-3.5 px-4 font-semibold">مانده حساب</th>
-                <th className="py-3.5 px-4 font-semibold">وضعیت</th>
-                <th className="py-3.5 px-4 font-semibold text-center">عملیات</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td
-                    colSpan={isCorporateTab ? 7 : 5}
-                    className="py-10 text-center text-slate-400"
-                  >
-                    در حال بارگذاری...
-                  </td>
-                </tr>
-              ) : parties.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={isCorporateTab ? 7 : 5}
-                    className="py-10 text-center text-slate-400"
-                  >
-                    موردی با این مشخصات یافت نشد.
-                  </td>
-                </tr>
-              ) : (
-                parties.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="py-3.5 px-4">
-                      <div className="font-medium text-slate-900">{p.name}</div>
-                      {p.description && activeTab === 'SUPPLIER' && (
-                        <div className="text-xs text-slate-500 mt-0.5 truncate max-w-xs">
-                          {p.description}
-                        </div>
-                      )}
-                    </td>
-                    {isCorporateTab && (
-                      <>
-                        <td className="py-3.5 px-4 text-slate-800 font-medium">
-                          {p.company_name}
-                        </td>
-                        <td className="py-3.5 px-4 text-slate-700">{p.contact_person}</td>
-                      </>
-                    )}
-                    <td className="py-3.5 px-4 font-mono text-xs text-slate-700" dir="ltr">
-                      {p.phone || '—'}
-                    </td>
-                    <td className="py-3.5 px-4">{renderBalanceBadge(p.balance)}</td>
-                    <td className="py-3.5 px-4">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          p.is_active
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-rose-50 text-rose-700'
-                        }`}
-                      >
-                        {p.is_active ? 'فعال' : 'غیرفعال'}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center justify-center gap-1">
-                        <button
-                          onClick={() => {
-                            setEditingParty(p);
-                            setModalOpen(true);
-                          }}
-                          className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                          title="ویرایش"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                        {p.is_active ? (
-                          <button
-                            onClick={() => setDeleteTarget(p)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                            title="غیرفعال‌سازی"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => handleActivate(p)}
-                            className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors"
-                            title="فعال‌سازی"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span>فعال‌سازی</span>
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <DataTable
+        columns={columns}
+        data={parties}
+        loading={loading}
+        loadingLabel="در حال دریافت طرفین حساب..."
+        emptyMessage="موردی با این مشخصات یافت نشد."
+      />
 
       <PartyModal
         isOpen={modalOpen}
@@ -312,8 +301,6 @@ export default function PartiesPage() {
         confirmText="تأیید و غیرفعال‌سازی"
         description="برای حفظ سوابق فاکتورها و گردش مالی، این طرف حساب به صورت غیرفعال درمی‌آید و از فهرست فعال‌ها پنهان می‌شود. در صورت نیاز می‌توانید بعداً با گزینه «نمایش غیرفعال‌ها» آن را بازیابی کنید."
       />
-
-      <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

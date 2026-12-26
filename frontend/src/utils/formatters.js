@@ -15,7 +15,9 @@ export function formatFaNumber(value) {
 export function formatFaDate(isoString) {
   if (!isoString) return '—';
   try {
-    return new Intl.DateTimeFormat('fa-IR', {
+    return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+      calendar: 'persian',
+      timeZone: 'Asia/Tehran',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -24,6 +26,21 @@ export function formatFaDate(isoString) {
     }).format(new Date(isoString));
   } catch {
     return isoString;
+  }
+}
+
+export function formatShortFaDate(isoDate) {
+  if (!isoDate) return '';
+  try {
+    const d = isoDate.length === 10 ? new Date(`${isoDate}T12:00:00+03:30`) : new Date(isoDate);
+    return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+      calendar: 'persian',
+      timeZone: 'Asia/Tehran',
+      month: 'short',
+      day: 'numeric',
+    }).format(d);
+  } catch {
+    return isoDate;
   }
 }
 

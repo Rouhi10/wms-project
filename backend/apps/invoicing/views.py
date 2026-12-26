@@ -5,6 +5,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.response import Response
 
+from .date_utils import apply_local_date_range
 from .exceptions import InvalidInvoiceStateError
 from .models import Invoice
 from .serializers import (
@@ -45,12 +46,8 @@ class InvoiceViewSet(viewsets.ModelViewSet):
             qs = qs.filter(status=inv_status)
 
         date_from = self.request.query_params.get('date_from', '').strip()
-        if date_from:
-            qs = qs.filter(created_at__date__gte=date_from)
-
         date_to = self.request.query_params.get('date_to', '').strip()
-        if date_to:
-            qs = qs.filter(created_at__date__lte=date_to)
+        qs = apply_local_date_range(qs, 'created_at', date_from, date_to)
 
         search = self.request.query_params.get('search', '').strip()
         if search:

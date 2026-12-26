@@ -139,7 +139,11 @@ class ProductViewSet(viewsets.ModelViewSet):
 
         low_stock = self.request.query_params.get('low_stock', '').lower() == 'true'
         if low_stock:
-            qs = qs.filter(current_stock__lte=F('min_stock_alert'))
+            qs = qs.filter(current_stock__gt=0, current_stock__lte=F('min_stock_alert'))
+
+        out_of_stock = self.request.query_params.get('out_of_stock', '').lower() == 'true'
+        if out_of_stock:
+            qs = qs.filter(current_stock=0)
 
         return qs
 

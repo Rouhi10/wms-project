@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, LogIn } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import WarehouseBackground from '../components/WarehouseBackground';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -27,10 +28,13 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl shadow-sm p-8">
-        <div className="text-center mb-6">
-          <h1 className="text-2xl font-bold text-slate-900">ورود به سامانه انبارداری</h1>
+    <div className="relative min-h-screen bg-slate-50 flex items-center justify-center p-4 overflow-hidden">
+      <WarehouseBackground />
+
+      <div className="relative z-10 w-full max-w-md">
+        <div className="bg-white/80 backdrop-blur-xl border border-white/70 rounded-2xl shadow-lg p-8">
+          <div className="text-center mb-6">
+            <h1 className="text-2xl font-bold text-slate-900">ورود به سامانه انبار یار</h1>
           <p className="text-sm text-slate-500 mt-1">
             لطفاً با حساب اپراتور وارد شوید
           </p>
@@ -68,15 +72,15 @@ export default function LoginPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 pl-10"
+                className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 pr-10"
                 placeholder="••••••••"
                 dir="ltr"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                aria-label="نمایش رمز عبور"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                aria-label={showPassword ? 'مخفی کردن رمز عبور' : 'نمایش رمز عبور'}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -92,6 +96,7 @@ export default function LoginPage() {
             <span>{submitting ? 'در حال ورود...' : 'ورود به سامانه'}</span>
           </button>
         </form>
+        </div>
       </div>
     </div>
   );

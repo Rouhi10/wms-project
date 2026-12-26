@@ -16,7 +16,7 @@ import {
   formatToman,
 } from '../utils/formatters';
 import SplitPrintModal from '../components/SplitPrintModal';
-import Toast from '../components/Toast';
+import { useNotification } from '../context/NotificationContext';
 
 const DOC_LABELS = {
   SALE: 'فروش',
@@ -44,11 +44,13 @@ export default function ReturnsPage() {
   const [error, setError] = useState('');
   const [createdReturn, setCreatedReturn] = useState(null);
   const [printOpen, setPrintOpen] = useState(false);
-  const [toast, setToast] = useState(null);
+  const notify = useNotification();
 
   const showMessage = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 4000);
+    if (type === 'error') notify.error(message);
+    else if (type === 'warning') notify.warning(message);
+    else if (type === 'info') notify.info(message);
+    else notify.success(message);
   };
 
   const loadParentByNumber = async (invNumber) => {
@@ -197,12 +199,9 @@ export default function ReturnsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">ثبت مرجوعی کالا</h2>
-        <p className="text-sm text-slate-500 mt-1">
-          جستجوی فاکتور نهایی و ثبت برگشت جزئی یا کامل اقلام با قیمت قفل‌شده
-        </p>
-      </div>
+      <p className="text-sm text-slate-500">
+        جستجوی فاکتور نهایی و ثبت برگشت جزئی یا کامل اقلام با قیمت قفل‌شده
+      </p>
 
       {/* Step 1: Search Parent Invoice */}
       <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
@@ -445,8 +444,6 @@ export default function ReturnsPage() {
         onClose={() => setPrintOpen(false)}
         invoice={createdReturn}
       />
-
-      <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }
