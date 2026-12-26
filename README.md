@@ -7,11 +7,11 @@
 
 | لایه | فناوری |
 |------|--------|
-| Backend | Python 3.11+ (محلی: 3.14), Django 5.2, Django REST Framework, `djangorestframework-simplejwt`, `django-cors-headers` |
+| Backend | Python 3.11+ (محلی: 3.14), Django 5.2, Django REST Framework, `djangorestframework-simplejwt`, `django-cors-headers`, `jdatetime` |
 | Database | PostgreSQL (محلی: 19) با `psycopg2-binary` و `CheckConstraint`های سطح دیتابیس |
-| Frontend | React 18+, Vite, Tailwind CSS, Axios, React Router, Lucide Icons, فونت Vazirmatn (RTL) |
+| Frontend | React 18+, Vite, Tailwind CSS, Axios, React Router, Lucide Icons, `chart.js` / `react-chartjs-2`, `react-multi-date-picker`, فونت Vazirmatn (RTL) |
 | Authentication | JWT بدون حالت با `SimpleJWT` (`access`: ۱۵ دقیقه در حافظه React، `refresh`: ۸ ساعت در `sessionStorage`) |
-| Testing | `pytest` + `pytest-django` (۳۱ تست بک‌اند در فازهای ۰ تا ۴) |
+| Testing | `pytest` + `pytest-django` (۳۷ تست بک‌اند در فازهای ۰ تا ۵) |
 | Methodology | Extreme Programming (XP) — برش‌های عمودی (Vertical Slices)، تست خودکار و PRهای کوچک |
 
 ## ساختار مخزن (مونو‌ریپو)
@@ -23,18 +23,18 @@ wms-project/
 │   ├── apps/
 │   │   ├── catalog/     # Warehouse, Shelf, Category, Product, StockMovement, PriceHistory
 │   │   ├── parties/     # Party (SUPPLIER, PERSONAL, CORPORATE) و validators
-│   │   ├── invoicing/   # Invoice, InvoiceItem, PricingTaxCalculator, گزارش‌ها و مدیریت خطای 409
+│   │   ├── invoicing/   # Invoice, InvoiceItem, PricingTaxCalculator, date_utils, گزارش‌ها و مدیریت خطای 409
 │   │   └── audit/       # AuditLog, AuditService و دستور seed_admin
 │   ├── pytest.ini
 │   └── requirements.txt
 ├── frontend/
 │   └── src/
 │       ├── api/         # کلاینت Axios و interceptor تمدید JWT
-│       ├── context/     # AuthContext
+│       ├── context/     # AuthContext, NotificationContext
 │       ├── services/    # catalogApi, partiesApi, invoicesApi, reportsApi
-│       ├── components/  # AppShell, ProductModal, PartyModal, SplitPrintModal, ConfirmDeleteModal, Toast
+│       ├── components/  # AppShell, AnbarYarLogo, WarehouseBackground, DataTable, JalaliDatePicker, LoadingSpinner, NotificationContainer, ProductModal, PartyModal, SplitPrintModal, ConfirmDeleteModal
 │       ├── pages/       # 9 صفحه اصلی (Login, Dashboard, WarehouseSettings, Products, Parties, Invoices, InvoiceBuilder, Returns, Reports)
-│       └── utils/       # formatters, validators
+│       └── utils/       # formatters (شمسی/تومان), validators
 ├── docs/                # SPEC.md, ARCH.md, UI_SPEC.md, TASKS.md
 ├── AGENTS.md            # قواعد معماری، تست و گیت
 ├── README.md
@@ -54,7 +54,7 @@ wms-project/
 
 ## وضعیت و شروع سریع
 
-> وضعیت فعلی: **تمام فازهای ۰ تا ۴ کامل و مرج شده‌اند** (`31 passed` در `pytest` و بیلد موفق Vite).
+> وضعیت فعلی: **فازهای ۰ تا ۵ (شامل تکمیل داشبورد، جدول صفحه‌بندی‌شده، اعلان چندپیامی و تقویم شمسی) کامل و مرج شده‌اند** (`37 passed` در `pytest` و بیلد موفق Vite).
 
 ### ۱. راه‌اندازی Backend
 
