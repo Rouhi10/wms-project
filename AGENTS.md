@@ -4,8 +4,8 @@ Read `docs/SPEC.md`, `docs/ARCH.md`, `docs/UI_SPEC.md`, and `docs/TASKS.md` befo
 
 ## Tech Stack & Monorepo Layout
 - **Monorepo:**
-  - `/backend`: Python 3.11+ (local: 3.14), Django 5.2, Django REST Framework (DRF), `djangorestframework-simplejwt`, `django-cors-headers`, PostgreSQL (local: 19), `pytest` + `pytest-django`
-  - `/frontend`: React 18+, Vite, Tailwind CSS, Axios, React Router, Lucide Icons
+  - `/backend`: Python 3.11+ (local: 3.14), Django 5.2, Django REST Framework (DRF), `djangorestframework-simplejwt`, `django-cors-headers`, `jdatetime`, PostgreSQL (local: 19), `pytest` + `pytest-django`
+  - `/frontend`: React 18+, Vite, Tailwind CSS, Axios, React Router, Lucide Icons, `chart.js`, `react-chartjs-2`, `react-multi-date-picker`
   - `/docs`: Engineering specs and task tracker
 - **Django Apps:** `apps.catalog`, `apps.parties`, `apps.invoicing`, `apps.audit` under `/backend/apps/` (reporting views live in `apps.invoicing.report_views`).
 - **API Prefix:** All endpoints MUST be served under `/api/v1/`.

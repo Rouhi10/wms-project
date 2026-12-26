@@ -37,6 +37,17 @@
 - **Cardex & Audit:**
   - Every stock change (including initial stock `INITIAL` on product creation) creates an immutable `StockMovement` record.
   - `AuditLog` explicitly records invoice lifecycle actions (`INVOICE_CREATE`, `INVOICE_UPDATE`, `INVOICE_DELETE`, `INVOICE_FINALIZE`, `INVOICE_RETURN`, `INVOICE_CANCEL`) inside the same `transaction.atomic()` block. *(Note: Product price changes are tracked in `PriceHistory`; soft deletes of warehouse/product/party do not currently emit `AuditLog` rows.)*
+- **Calendar, Timezone & Dashboard Metrics:**
+  - **Jalali (Shamsi) Calendar:** Monthly dashboard KPIs (`month_sales_total`, `month_gross_profit`, `top_selling_products`) are anchored to the **1st day of the current Jalali month** in local timezone `Asia/Tehran`. API date-filter query params (`date_from`, `date_to`) remain standard ISO Gregorian (`YYYY-MM-DD`) and are converted to aware local-timezone half-open ranges. All UI dates and date pickers are 100% Jalali.
+  - **Stock Alert Separation:** Active products with `current_stock == 0` are classified as **Out of Stock (`ناموجود`)**; active products with `0 < current_stock <= min_stock_alert` are classified as **Low Stock (`کم‌موجود`)**.
+  - **Dashboard Formulas (`FINAL` invoices only, based on `finalized_at` in `Asia/Tehran`):**
+    - *Net Sales (today & month):* `sum(SALE.net_payable) - sum(RETURN_SALE.net_payable)`.
+    - *Gross Profit (today & month):* For each `SALE` item, `line_total - tax_amount - (unit_cost_at_sale × quantity)`; subtract the same expression for `RETURN_SALE` items.
+    - *Inventory Value:* `sum(current_stock × last_purchase_price)` for **active** products with `current_stock > 0`.
+    - *30-Day Trend:* Daily net sales (`SALE - RETURN_SALE`) and net purchases (`PURCHASE - RETURN_PURCHASE`) for the last 30 local days (empty days reported as `0.00`).
+    - *Top 5 Selling Products (month):* Ranked by net quantity sold (`SALE - RETURN_SALE`), returning `net_quantity`, `net_revenue` (ex-tax), and `current_stock`.
+    - *Dead Stock:* Active products with `current_stock > 0` whose first `INITIAL`/`IN` `StockMovement` is older than 60 days and that have zero `FINAL` `SALE`s in the last 60 days.
+    - *Today's Sales by Payment Method:* `CASH`, `POS`, and `CREDIT` totals for today's `FINAL` `SALE` invoices **without subtracting returns**.
 
 ## 2. User Stories Coverage (US-01 to US-34)
 - **US-01 to US-04 (Base Structure):** Manage warehouses (CRUD, soft delete, reactivate), shelves per warehouse (CRUD, delete if empty), nested categories, and category tax rates with inheritance.

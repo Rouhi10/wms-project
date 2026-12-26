@@ -40,7 +40,7 @@
   - `/api/v1/warehouses/` (soft delete on `DELETE`, `?include_inactive=true`)
   - `/api/v1/shelves/` (`?warehouse=<id>`, hard delete if empty or `409` if protected)
   - `/api/v1/categories/` (read-only `effective_tax_rate`, `is_tax_inherited`)
-  - `/api/v1/products/` (`?search=`, `?warehouse=`, `?shelf=`, `?category=`, `?include_inactive=true`, `?low_stock=true`, soft delete on `DELETE`)
+  - `/api/v1/products/` (`?search=`, `?warehouse=`, `?shelf=`, `?category=`, `?include_inactive=true`, `?low_stock=true` (`0 < stock <= min`), `?out_of_stock=true` (`stock == 0`), soft delete on `DELETE`)
 - **Parties:**
   - `/api/v1/parties/` (`?party_type=`, `?search=`, `?include_inactive=true`, read-only `balance`, soft delete on `DELETE`)
 - **Invoicing:**
@@ -48,11 +48,11 @@
   - `POST /api/v1/invoices/{id}/finalize/`
   - `POST /api/v1/invoices/{id}/return/`
   - `POST /api/v1/invoices/{id}/cancel/`
-- **Reports & Audit** (reporting views live in `apps.invoicing.report_views`, audit in `apps.audit.views`):
-  - `GET /api/v1/reports/dashboard/`
+- **Reports & Audit** (reporting views live in `apps.invoicing.report_views`, local/Jalali date helpers in `apps.invoicing.date_utils`, audit in `apps.audit.views`):
+  - `GET /api/v1/reports/dashboard/` (returns `out_of_stock_count`, `low_stock_count`, `draft_invoices_count`, `today_sales_total`, `month_sales_total`, `today_gross_profit`, `month_gross_profit`, `inventory_value`, `total_receivables`, `total_payables`, `low_stock_items`, `recent_final_invoices`, `last_30_days_trend`, `top_selling_products`, `dead_stock_count`, `dead_stock_items`, `today_sales_by_payment`)
   - `GET /api/v1/reports/cardex/` (`?product=`, `?movement_type=`, `?date_from=`, `?date_to=`)
   - `GET /api/v1/reports/price-history/` (`?product=`, `?date_from=`, `?date_to=`)
-  - `GET /api/v1/reports/low-stock/` (`?warehouse=`, `?category=`)
+  - `GET /api/v1/reports/low-stock/` (`?warehouse=`, `?category=`, `?stock_status=all|out_of_stock|low_stock`)
   - `GET /api/v1/reports/party-balances/` (`?balance_type=receivable|payable|all`)
   - `GET /api/v1/audit-logs/` (`?action_type=`, `?target_model=`, `?date_from=`, `?date_to=`, `?search=`)
 
@@ -63,6 +63,7 @@
 - `PricingTaxCalculator`: `calculate`
 - `InvoiceService`: `create_draft`, `update_draft`, `delete_draft`, `finalize_invoice`, `process_return`, `cancel_invoice`, `serialize_invoice_state`
 - `AuditService`: `log_event` (with `sanitize_json`)
+- `apps.invoicing.date_utils`: `get_local_day_bounds`, `get_jalali_month_start` (via `jdatetime`), `apply_local_date_range`
 
 ## 6. Key ADRs Summary
 - **ADR-001:** Monorepo React SPA + DRF for dynamic multi-line invoice UX and unified XP PRs.
