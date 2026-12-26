@@ -19,6 +19,7 @@ import {
 } from '../utils/formatters';
 import { useNotification } from '../context/NotificationContext';
 import LoadingSpinner from '../components/LoadingSpinner';
+import DataTable from '../components/DataTable';
 
 const REPORT_TABS = [
   { key: 'cardex', label: 'کاردکس کالا', icon: History },
@@ -320,6 +321,274 @@ export default function ReportsPage() {
     setSearchParams({ tab: key });
   };
 
+  const cardexColumns = [
+    {
+      key: 'product_name',
+      label: 'کالا',
+      render: (m) => (
+        <>
+          <div className="font-medium text-slate-900">{m.product_name}</div>
+          <div className="font-mono text-xs text-slate-400" dir="ltr">
+            {m.product_sku}
+          </div>
+        </>
+      ),
+    },
+    {
+      key: 'movement_type',
+      label: 'نوع گردش',
+      render: (m) => {
+        const badge = MOVEMENT_BADGES[m.movement_type] || {
+          label: m.movement_type,
+          cls: 'bg-slate-100 text-slate-700',
+        };
+        return (
+          <span
+            className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${badge.cls}`}
+          >
+            {badge.label}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'invoice_number',
+      label: 'سند مرجع',
+      className: 'font-mono text-xs text-slate-700 whitespace-nowrap',
+      render: (m) => <span dir="ltr">{m.invoice_number || '—'}</span>,
+    },
+    {
+      key: 'quantity_change',
+      label: 'تغییر تعداد',
+      align: 'center',
+      className: 'font-bold',
+      render: (m) => {
+        const isPositive = m.quantity_change > 0;
+        return (
+          <span dir="ltr" className={isPositive ? 'text-emerald-600' : 'text-rose-600'}>
+            {isPositive ? `+${m.quantity_change}` : m.quantity_change}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'stock_after',
+      label: 'مانده پس از گردش',
+      align: 'center',
+      className: 'font-semibold text-slate-800',
+      render: (m) => formatFaNumber(m.stock_after),
+    },
+    {
+      key: 'created_at',
+      label: 'تاریخ ثبت',
+      className: 'text-xs text-slate-500 whitespace-nowrap',
+      render: (m) => formatFaDate(m.created_at),
+    },
+  ];
+
+  const phColumns = [
+    {
+      key: 'product_name',
+      label: 'کالا',
+      render: (ph) => (
+        <>
+          <div className="font-medium text-slate-900">{ph.product_name}</div>
+          <div className="font-mono text-xs text-slate-400" dir="ltr">
+            {ph.product_sku}
+          </div>
+        </>
+      ),
+    },
+    {
+      key: 'purchase_price',
+      label: 'قیمت خرید قبلی / جدید',
+      className: 'text-xs whitespace-nowrap',
+      render: (ph) => (
+        <>
+          <span className="text-slate-400 line-through ml-2">
+            {formatToman(ph.old_purchase_price)}
+          </span>
+          <span className="font-semibold text-blue-600">
+            {formatToman(ph.new_purchase_price)}
+          </span>
+        </>
+      ),
+    },
+    {
+      key: 'selling_price',
+      label: 'قیمت فروش قبلی / جدید',
+      className: 'text-xs whitespace-nowrap',
+      render: (ph) => (
+        <>
+          <span className="text-slate-400 line-through ml-2">
+            {formatToman(ph.old_selling_price)}
+          </span>
+          <span className="font-semibold text-emerald-600">
+            {formatToman(ph.new_selling_price)}
+          </span>
+        </>
+      ),
+    },
+    {
+      key: 'changed_by',
+      label: 'سند / اپراتور',
+      className: 'text-xs text-slate-600',
+      render: (ph) => (
+        <>
+          <div>{ph.changed_by_username}</div>
+          {ph.source_invoice_number && (
+            <div className="font-mono text-slate-400" dir="ltr">
+              {ph.source_invoice_number}
+            </div>
+          )}
+        </>
+      ),
+    },
+    {
+      key: 'changed_at',
+      label: 'تاریخ',
+      className: 'text-xs text-slate-500 whitespace-nowrap',
+      render: (ph) => formatFaDate(ph.changed_at),
+    },
+  ];
+
+  const balanceColumns = [
+    {
+      key: 'name',
+      label: 'نام',
+      className: 'font-medium text-slate-900',
+      render: (p) => (
+        <>
+          {p.name}
+          {p.company_name && <span className="text-slate-400"> ({p.company_name})</span>}
+        </>
+      ),
+    },
+    {
+      key: 'phone',
+      label: 'تلفن',
+      className: 'font-mono text-slate-500',
+      render: (p) => <span dir="ltr">{p.phone || '—'}</span>,
+    },
+    {
+      key: 'balance',
+      label: 'مانده حساب',
+      render: (p) => {
+        const num = Number(p.balance);
+        if (num > 0) {
+          return (
+            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium whitespace-nowrap">
+              بدهکار: {formatToman(num)}
+            </span>
+          );
+        }
+        if (num < 0) {
+          return (
+            <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 font-medium whitespace-nowrap">
+              بستانکار: {formatToman(Math.abs(num))}
+            </span>
+          );
+        }
+        return (
+          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
+            تسویه
+          </span>
+        );
+      },
+    },
+  ];
+
+  const lowStockColumns = [
+    {
+      key: 'name',
+      label: 'کالا',
+      render: (item) => (
+        <>
+          <div className="font-medium text-slate-900">{item.name}</div>
+          <div className="font-mono text-[11px] text-slate-400" dir="ltr">
+            {item.sku}
+          </div>
+        </>
+      ),
+    },
+    {
+      key: 'location',
+      label: 'انبار / قفسه',
+      className: 'text-slate-600',
+      render: (item) => `${item.warehouse_name} / ${item.shelf_code}`,
+    },
+    {
+      key: 'current_stock',
+      label: 'موجودی',
+      align: 'center',
+      render: (item) => (
+        <span
+          className={`px-2 py-0.5 rounded-full font-semibold ${
+            item.current_stock === 0
+              ? 'bg-rose-50 text-rose-700'
+              : 'bg-amber-50 text-amber-700'
+          }`}
+        >
+          {item.current_stock === 0 ? 'ناموجود' : formatFaNumber(item.current_stock)}
+        </span>
+      ),
+    },
+    {
+      key: 'min_stock_alert',
+      label: 'حداقل',
+      align: 'center',
+      className: 'text-slate-600',
+      render: (item) => formatFaNumber(item.min_stock_alert),
+    },
+  ];
+
+  const auditColumns = [
+    {
+      key: 'timestamp',
+      label: 'زمان',
+      className: 'text-xs text-slate-600 whitespace-nowrap',
+      render: (log) => formatFaDate(log.timestamp),
+    },
+    {
+      key: 'username',
+      label: 'اپراتور',
+      className: 'font-medium text-slate-800',
+    },
+    {
+      key: 'action_type',
+      label: 'نوع عملیات',
+      render: (log) => (
+        <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 whitespace-nowrap">
+          {ACTION_LABELS[log.action_type] || log.action_type}
+        </span>
+      ),
+    },
+    {
+      key: 'target',
+      label: 'موجودیت هدف',
+      className: 'font-mono text-xs text-slate-600 whitespace-nowrap',
+      render: (log) => (
+        <span dir="ltr">
+          {log.target_model} #{log.target_id}
+        </span>
+      ),
+    },
+    {
+      key: 'actions',
+      label: 'جزئیات تغییرات',
+      align: 'center',
+      render: (log) => (
+        <button
+          onClick={() => setSelectedAudit(log)}
+          className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 rounded-lg transition-colors whitespace-nowrap"
+        >
+          <Eye className="w-3.5 h-3.5" />
+          <span>مشاهده تغییرات</span>
+        </button>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <p className="text-sm text-slate-500">
@@ -394,76 +663,13 @@ export default function ReportsPage() {
             />
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-right">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs">
-                  <tr>
-                    <th className="py-3 px-4 font-semibold">کالا</th>
-                    <th className="py-3 px-4 font-semibold">نوع گردش</th>
-                    <th className="py-3 px-4 font-semibold">سند مرجع</th>
-                    <th className="py-3 px-4 font-semibold text-center">تغییر تعداد</th>
-                    <th className="py-3 px-4 font-semibold text-center">مانده پس از گردش</th>
-                    <th className="py-3 px-4 font-semibold">تاریخ ثبت</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {loadingCardex ? (
-                    <tr>
-                      <td colSpan="6" className="p-0">
-                        <LoadingSpinner variant="section" label="در حال دریافت کاردکس..." />
-                      </td>
-                    </tr>
-                  ) : cardexRows.length === 0 ? (
-                    <tr>
-                      <td colSpan="6" className="py-10 text-center text-slate-400">
-                        گردشی یافت نشد.
-                      </td>
-                    </tr>
-                  ) : (
-                    cardexRows.map((m) => {
-                      const badge = MOVEMENT_BADGES[m.movement_type] || {
-                        label: m.movement_type,
-                        cls: 'bg-slate-100 text-slate-700',
-                      };
-                      const isPositive = m.quantity_change > 0;
-                      return (
-                        <tr key={m.id} className="hover:bg-slate-50">
-                          <td className="py-3 px-4">
-                            <div className="font-medium text-slate-900">{m.product_name}</div>
-                            <div className="font-mono text-xs text-slate-400" dir="ltr">
-                              {m.product_sku}
-                            </div>
-                          </td>
-                          <td className="py-3 px-4">
-                            <span
-                              className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${badge.cls}`}
-                            >
-                              {badge.label}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 font-mono text-xs text-slate-700" dir="ltr">
-                            {m.invoice_number || '—'}
-                          </td>
-                          <td className="py-3 px-4 text-center font-bold" dir="ltr">
-                            <span className={isPositive ? 'text-emerald-600' : 'text-rose-600'}>
-                              {isPositive ? `+${m.quantity_change}` : m.quantity_change}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-center font-semibold text-slate-800">
-                            {formatFaNumber(m.stock_after)}
-                          </td>
-                          <td className="py-3 px-4 text-xs text-slate-500">
-                            {formatFaDate(m.created_at)}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <DataTable
+            columns={cardexColumns}
+            data={cardexRows}
+            loading={loadingCardex}
+            loadingLabel="در حال دریافت کاردکس..."
+            emptyMessage="گردشی یافت نشد."
+          />
         </div>
       )}
 
@@ -510,74 +716,13 @@ export default function ReportsPage() {
             )}
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-right">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs">
-                  <tr>
-                    <th className="py-3 px-4 font-semibold">کالا</th>
-                    <th className="py-3 px-4 font-semibold">قیمت خرید قبلی / جدید</th>
-                    <th className="py-3 px-4 font-semibold">قیمت فروش قبلی / جدید</th>
-                    <th className="py-3 px-4 font-semibold">سند / اپراتور</th>
-                    <th className="py-3 px-4 font-semibold">تاریخ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {loadingPh ? (
-                    <tr>
-                      <td colSpan="5" className="p-0">
-                        <LoadingSpinner variant="section" label="در حال دریافت تاریخچه قیمت..." />
-                      </td>
-                    </tr>
-                  ) : phRows.length === 0 ? (
-                    <tr>
-                      <td colSpan="5" className="py-10 text-center text-slate-400">
-                        تغییر قیمتی ثبت نشده است.
-                      </td>
-                    </tr>
-                  ) : (
-                    phRows.map((ph) => (
-                      <tr key={ph.id} className="hover:bg-slate-50">
-                        <td className="py-3 px-4">
-                          <div className="font-medium text-slate-900">{ph.product_name}</div>
-                          <div className="font-mono text-xs text-slate-400" dir="ltr">
-                            {ph.product_sku}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 text-xs">
-                          <span className="text-slate-400 line-through ml-2">
-                            {formatToman(ph.old_purchase_price)}
-                          </span>
-                          <span className="font-semibold text-blue-600">
-                            {formatToman(ph.new_purchase_price)}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-xs">
-                          <span className="text-slate-400 line-through ml-2">
-                            {formatToman(ph.old_selling_price)}
-                          </span>
-                          <span className="font-semibold text-emerald-600">
-                            {formatToman(ph.new_selling_price)}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-xs text-slate-600">
-                          <div>{ph.changed_by_username}</div>
-                          {ph.source_invoice_number && (
-                            <div className="font-mono text-slate-400" dir="ltr">
-                              {ph.source_invoice_number}
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 text-xs text-slate-500">
-                          {formatFaDate(ph.changed_at)}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <DataTable
+            columns={phColumns}
+            data={phRows}
+            loading={loadingPh}
+            loadingLabel="در حال دریافت تاریخچه قیمت..."
+            emptyMessage="تغییر قیمتی ثبت نشده است."
+          />
         </div>
       )}
 
@@ -585,7 +730,7 @@ export default function ReportsPage() {
       {activeTab === 'balances' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Party Balances */}
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="bg-white border border-slate-200 rounded-xl">
             <div className="p-4 border-b border-slate-200 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-bold text-sm text-slate-900">تراز مالی طرفین حساب</h3>
@@ -608,60 +753,19 @@ export default function ReportsPage() {
                 </span>
               </div>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-right">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
-                  <tr>
-                    <th className="py-3 px-4 font-semibold">نام</th>
-                    <th className="py-3 px-4 font-semibold">تلفن</th>
-                    <th className="py-3 px-4 font-semibold">مانده حساب</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {loadingBalances ? (
-                    <tr>
-                      <td colSpan="3" className="p-0">
-                        <LoadingSpinner variant="section" label="در حال دریافت تراز اشخاص..." />
-                      </td>
-                    </tr>
-                  ) : balancesData.parties.map((p) => {
-                    const num = Number(p.balance);
-                    return (
-                      <tr key={p.id} className="hover:bg-slate-50">
-                        <td className="py-3 px-4 font-medium text-slate-900">
-                          {p.name}
-                          {p.company_name && (
-                            <span className="text-slate-400"> ({p.company_name})</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 font-mono text-slate-500" dir="ltr">
-                          {p.phone || '—'}
-                        </td>
-                        <td className="py-3 px-4">
-                          {num > 0 ? (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">
-                              بدهکار: {formatToman(num)}
-                            </span>
-                          ) : num < 0 ? (
-                            <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 font-medium">
-                              بستانکار: {formatToman(Math.abs(num))}
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
-                              تسویه
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              columns={balanceColumns}
+              data={balancesData.parties}
+              loading={loadingBalances}
+              loadingLabel="در حال دریافت تراز اشخاص..."
+              emptyMessage="شخصی با این فیلتر یافت نشد."
+              tableClassName="w-full text-xs text-right"
+              wrapperClassName=""
+            />
           </div>
 
           {/* Low Stock Alerts */}
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="bg-white border border-slate-200 rounded-xl">
             <div className="p-4 border-b border-slate-200 space-y-3">
               <h3 className="font-bold text-sm text-slate-900">گزارش کالاهای نیازمند سفارش</h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -708,63 +812,15 @@ export default function ReportsPage() {
                 </select>
               </div>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-right">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
-                  <tr>
-                    <th className="py-3 px-4 font-semibold">کالا</th>
-                    <th className="py-3 px-4 font-semibold">انبار / قفسه</th>
-                    <th className="py-3 px-4 font-semibold text-center">موجودی</th>
-                    <th className="py-3 px-4 font-semibold text-center">حداقل</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {loadingLowStock ? (
-                    <tr>
-                      <td colSpan="4" className="p-0">
-                        <LoadingSpinner variant="section" label="در حال دریافت هشدارهای موجودی..." />
-                      </td>
-                    </tr>
-                  ) : lowStockRows.length === 0 ? (
-                    <tr>
-                      <td colSpan="4" className="py-8 text-center text-slate-400">
-                        کالایی زیر حد هشدار وجود ندارد.
-                      </td>
-                    </tr>
-                  ) : (
-                    lowStockRows.map((item) => (
-                      <tr key={item.id} className="hover:bg-slate-50">
-                        <td className="py-3 px-4">
-                          <div className="font-medium text-slate-900">{item.name}</div>
-                          <div className="font-mono text-[11px] text-slate-400" dir="ltr">
-                            {item.sku}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 text-slate-600">
-                          {item.warehouse_name} / {item.shelf_code}
-                        </td>
-                        <td className="py-3 px-4 text-center">
-                          <span
-                            className={`px-2 py-0.5 rounded-full font-semibold ${
-                              item.current_stock === 0
-                                ? 'bg-rose-50 text-rose-700'
-                                : 'bg-amber-50 text-amber-700'
-                            }`}
-                          >
-                            {item.current_stock === 0
-                              ? 'ناموجود'
-                              : formatFaNumber(item.current_stock)}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-center text-slate-600">
-                          {formatFaNumber(item.min_stock_alert)}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              columns={lowStockColumns}
+              data={lowStockRows}
+              loading={loadingLowStock}
+              loadingLabel="در حال دریافت هشدارهای موجودی..."
+              emptyMessage="کالایی زیر حد هشدار وجود ندارد."
+              tableClassName="w-full text-xs text-right"
+              wrapperClassName=""
+            />
           </div>
         </div>
       )}
@@ -819,62 +875,13 @@ export default function ReportsPage() {
             />
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-right">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs">
-                  <tr>
-                    <th className="py-3 px-4 font-semibold">زمان</th>
-                    <th className="py-3 px-4 font-semibold">اپراتور</th>
-                    <th className="py-3 px-4 font-semibold">نوع عملیات</th>
-                    <th className="py-3 px-4 font-semibold">موجودیت هدف</th>
-                    <th className="py-3 px-4 font-semibold text-center">جزئیات تغییرات</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {loadingAudit ? (
-                    <tr>
-                      <td colSpan="5" className="p-0">
-                        <LoadingSpinner variant="section" label="در حال دریافت لاگ ممیزی..." />
-                      </td>
-                    </tr>
-                  ) : auditRows.length === 0 ? (
-                    <tr>
-                      <td colSpan="5" className="py-10 text-center text-slate-400">
-                        رکورد ممیزی یافت نشد.
-                      </td>
-                    </tr>
-                  ) : (
-                    auditRows.map((log) => (
-                      <tr key={log.id} className="hover:bg-slate-50">
-                        <td className="py-3 px-4 text-xs text-slate-600">
-                          {formatFaDate(log.timestamp)}
-                        </td>
-                        <td className="py-3 px-4 font-medium text-slate-800">{log.username}</td>
-                        <td className="py-3 px-4">
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
-                            {ACTION_LABELS[log.action_type] || log.action_type}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 font-mono text-xs text-slate-600" dir="ltr">
-                          {log.target_model} #{log.target_id}
-                        </td>
-                        <td className="py-3 px-4 text-center">
-                          <button
-                            onClick={() => setSelectedAudit(log)}
-                            className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>مشاهده تغییرات</span>
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <DataTable
+            columns={auditColumns}
+            data={auditRows}
+            loading={loadingAudit}
+            loadingLabel="در حال دریافت لاگ ممیزی..."
+            emptyMessage="رکورد ممیزی یافت نشد."
+          />
         </div>
       )}
 
