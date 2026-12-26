@@ -13,7 +13,8 @@ import { partiesApi } from '../services/partiesApi';
 import { extractApiError, formatToman } from '../utils/formatters';
 import PartyModal from '../components/PartyModal';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
-import Toast from '../components/Toast';
+import LoadingSpinner from '../components/LoadingSpinner';
+import { useNotification } from '../context/NotificationContext';
 
 const PARTY_TABS = [
   { key: 'SUPPLIER', label: 'تأمین‌کنندگان', icon: Truck },
@@ -32,11 +33,13 @@ export default function PartiesPage() {
   const [editingParty, setEditingParty] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
-  const [toast, setToast] = useState(null);
+  const notify = useNotification();
 
   const showMessage = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 4000);
+    if (type === 'error') notify.error(message);
+    else if (type === 'warning') notify.warning(message);
+    else if (type === 'info') notify.info(message);
+    else notify.success(message);
   };
 
   const loadParties = async () => {
@@ -115,12 +118,9 @@ export default function PartiesPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">مدیریت طرفین حساب</h2>
-          <p className="text-sm text-slate-500 mt-1">
-            مدیریت تأمین‌کنندگان، مشتریان حقیقی، مشتریان حقوقی و وضعیت مانده حساب
-          </p>
-        </div>
+        <p className="text-sm text-slate-500">
+          مدیریت تأمین‌کنندگان، مشتریان حقیقی، مشتریان حقوقی و وضعیت مانده حساب
+        </p>
         <button
           onClick={() => {
             setEditingParty(null);
@@ -201,11 +201,8 @@ export default function PartiesPage() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td
-                    colSpan={isCorporateTab ? 7 : 5}
-                    className="py-10 text-center text-slate-400"
-                  >
-                    در حال بارگذاری...
+                  <td colSpan={isCorporateTab ? 7 : 5} className="p-0">
+                    <LoadingSpinner variant="section" label="در حال دریافت طرفین حساب..." />
                   </td>
                 </tr>
               ) : parties.length === 0 ? (
@@ -312,8 +309,6 @@ export default function PartiesPage() {
         confirmText="تأیید و غیرفعال‌سازی"
         description="برای حفظ سوابق فاکتورها و گردش مالی، این طرف حساب به صورت غیرفعال درمی‌آید و از فهرست فعال‌ها پنهان می‌شود. در صورت نیاز می‌توانید بعداً با گزینه «نمایش غیرفعال‌ها» آن را بازیابی کنید."
       />
-
-      <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

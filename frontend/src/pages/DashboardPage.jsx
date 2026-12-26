@@ -26,6 +26,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { reportsApi } from '../services/reportsApi';
+import LoadingSpinner from '../components/LoadingSpinner';
 import {
   extractApiError,
   formatFaDate,
@@ -227,8 +228,8 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-slate-400 text-sm">
-        در حال بارگذاری داشبورد...
+      <div className="bg-white border border-slate-200 rounded-xl">
+        <LoadingSpinner variant="page" label="در حال بارگذاری داشبورد..." />
       </div>
     );
   }
@@ -255,14 +256,11 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header & Quick Actions */}
+      {/* Description & Quick Actions */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">داشبورد مدیریتی</h2>
-          <p className="text-sm text-slate-500 mt-1">
-            نمای کلی فروش خالص، سود ناخالص، ارزش موجودی و اقدامات نیازمند توجه
-          </p>
-        </div>
+        <p className="text-sm text-slate-500">
+          نمای کلی فروش خالص، سود ناخالص، ارزش موجودی و اقدامات نیازمند توجه
+        </p>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
